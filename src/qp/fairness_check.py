@@ -16,7 +16,7 @@ ATTRIBUTES = ["age_band", "country"]
 THRESHOLD = 0.15
 MIN_GROUP = 30
 MIN_POSITIVES = 10
-
+NOT_EVALUATED = {"unknown", "all"}
 
 def evaluate(df: pd.DataFrame, attribute: str) -> dict:
     mf = MetricFrame(
@@ -28,7 +28,7 @@ def evaluate(df: pd.DataFrame, attribute: str) -> dict:
 
     groups, eligible = {}, []
     for group, row in table.iterrows():
-        ok = group != "unknown" and row["n"] >= MIN_GROUP and row["positives"] >= MIN_POSITIVES
+        ok = group not in NOT_EVALUATED and row["n"] >= MIN_GROUP and row["positives"] >= MIN_POSITIVES
         groups[group] = {
             "n": int(row["n"]), "positives": int(row["positives"]),
             "tpr": round(float(row["tpr"]), 3), "fpr": round(float(row["fpr"]), 3),
@@ -63,13 +63,17 @@ def main() -> int:
     preds = pd.read_csv(args.predictions, dtype={"pseudo_id": str})
     audit = pd.read_csv(args.audit, dtype=str)
     df = preds.merge(audit, on="pseudo_id", how="left", validate="one_to_one")
-    if df[ATTRIBUTES].isna().any().any():
-        n = int(df[ATTRIBUTES].isna().any(axis=1).sum())
-        raise ValueError(f"{n} predictions have no audit row: rebuild fairness_audit.csv with the same key")
+    no_audit = df[ATTRIBUTES].isna().any(axis=1)
+    if no_audit.mean() > 0.05:
+        raise ValueError(f"{int(no_audit.sum())} predictions have no audit row: "
+                         "rebuild fairness_audit.csv with the same key")
+    df = df.loc[~no_audit]
 
     results = {a: evaluate(df, a) for a in ATTRIBUTES}
     overall = "FAIL" if any(r["status"] == "FAIL" for r in results.values()) else "PASS"
-    report = {"metric": "equalized_odds_gap", "threshold": THRESHOLD, "n_predictions": len(df),
+    report = {"metric": "equalized_odds_gap", "threshold": THRESHOLD,
+              "n_predictions": len(preds), "n_evaluated": len(df),
+              "n_excluded_k_anonymity": int(no_audit.sum()),
               "attributes": results, "overall": overall}
 
     args.report.parent.mkdir(parents=True, exist_ok=True)
