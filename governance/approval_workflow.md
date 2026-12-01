@@ -1,6 +1,6 @@
 # Approval workflow 
 
-This document says who signs, in what order, what blocks automatically, who is accountable for each task, and how a rule is changed. Everything is written in the repo. The values of the thresholds are justified in `decisions.md` (D1–D7).
+This document says who signs, in what order, what blocks automatically, who is accountable for each task, and how a rule is changed. Everything is written in the repo. The values of the thresholds are justified in `decisions.md` (D1–D8).
 
 ## 1. Who signs, in what order
 
@@ -37,7 +37,7 @@ The **Custodian** prepares (builds the dataset and runs the pipeline) but does n
 | Breaking change to the contract | rename, removal or unit change of a column | `datacontract breaking` in CI |
 | Invalid RACI | a row with zero or several `A` | `governance/check_raci.py` |
 
-**Warnings (do not block, but must be read and explained in the model card):** PSI between 0.10 and 0.25; a group of fewer than 30 people in the fairness test set; the number of rows removed from the audit file.
+**Warnings (do not block, but must be read and explained in the model card):** PSI between 0.10 and 0.25; a group of fewer than 30 people in the fairness evaluation set (a group with fewer than 10 true churners is marked insufficient); the number of rows removed from the audit file.
 
 What does not block by machine but by signature: an unfavourable DPO opinion, a missing model card, a change of purpose.
 
