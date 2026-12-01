@@ -30,7 +30,7 @@ servers:
 
 schema:
   - table: training_set
-    description: "One row per in-scope customer account, as of the frozen reference date 2026-11-12 (decisions.md D1)."
+    description: "One row per in-scope customer account, as of the frozen reference date 2025-11-12 (decisions.md D1)."
     columns:
       - name: pseudo_id
         type: string
@@ -91,7 +91,7 @@ schema:
       - name: churned
         type: boolean
         classification: label
-        description: "1 if no non-cancelled order in the 180 days after the cutoff, else 0 (decisions.md D1)."
+        description: "1 if no non-cancelled order in the 12 months (365 days) after the cutoff, else 0 (decisions.md D1)."
         constraints: [not_null]
 
 # Columns that must NEVER appear in this table, at any stage of the pipeline,

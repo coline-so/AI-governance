@@ -45,7 +45,7 @@ A held-out split of `training_set.csv`, same population and cutoff rules as the 
 
 ## Training data
 
-See `docs/datasheet.md` for the full description, collection process, cleaning steps and personal-data handling. Summary: ShopFast customers + orders, January 2025 → November 2026, 7 behaviour features + 1 pseudonymised id, label computed with a 180-day post-cutoff window (`decisions.md` D1).
+See `docs/datasheet.md` for the full description, collection process, cleaning steps and personal-data handling. Summary: ShopFast customers + orders, January 2025 → November 2026, 7 behaviour features + 1 pseudonymised id, label computed with a 12-month (365-day) post-cutoff window (`decisions.md` D1) — the same window as the glossary's `churned_customer`.
 
 ## Limits
 
@@ -54,7 +54,7 @@ Same limits as the training data (`docs/datasheet.md`, Limits), because the mode
 - ~10 months of history at most per customer before the reference date.
 - Predicts per **account**, not per person (one person can hold several accounts).
 - Imbalanced classes (~12.5% churned) — read any single metric with that in mind.
-- The 180-day churn window is **below** the 90th percentile of real reorder gaps (278 days, `decisions.md` D1): some still-active customers will be mislabelled `churned`. This is an accepted, documented trade-off, not a training bug.
+- The 12-month churn window is **above** the 90th percentile of real reorder gaps (278 days, `decisions.md` D1), so a normal pause is rarely mistaken for a departure — but the label is only known a full year after the cutoff, meaning the model predicts a departure that becomes visible late and is applied to a more recent period than it was trained on (watch drift, D6).
 
 ## Ethical considerations
 

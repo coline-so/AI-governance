@@ -14,7 +14,7 @@ One row = one customer account that is an `active_customer` (see glossary) as of
 
 - 7 behaviour features computed strictly **before** the cutoff date (order history, revenue, tenure, channel, loyalty tier, marketing consent) — see `training_set.yml` for the exact list and types;
 - 1 pseudonymised join key (`pseudo_id`);
-- 1 label, `churned` (`0`/`1`), computed **after** the cutoff, following the model's own 180-day window (`decisions.md` D1) — distinct from the generic 12-month `churned_customer` glossary definition used to pick who enters the table in the first place.
+- 1 label, `churned` (`0`/`1`), computed **after** the cutoff, following the model's 12-month (365-day) window (`decisions.md` D1) — now the **same** definition as the glossary's `churned_customer` (no more distinct generic vs. model-specific window: one term, one definition across the project).
 
 Row count: **TBD** (first build not yet run — Custodian).
 
