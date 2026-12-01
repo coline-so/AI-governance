@@ -13,7 +13,6 @@ The **Custodian** prepares (builds the dataset and runs the pipeline) but does n
 | 3 | **DPO** | The processing complies with the GDPR | `ai_act_risk_memo.md` §4, DPIA, legal basis, opposition mechanism, retention | the opinion is unfavourable |
 | 4 | **Owner** | Final decision: status of the model | 3 signatures above | one of the three previous signatories refuses |
 
-**DPO (D9):** a third party outside the four project roles, because the team must not judge its own work. For the demo, the opinion is simulated.
 
 **Final statuses (step 4):**
 - *Approved*: everything is green; the model is used to prioritise marketing actions with human review.
