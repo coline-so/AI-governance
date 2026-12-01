@@ -1,0 +1,152 @@
+version: 2
+
+# CTP 3 - Exercise 1: document and govern the staging models.
+# For each model: description, meta (owner, steward, domain, tier); for each column: description,
+# and for personal data: tags: ['pii'] + meta: {classification: confidential|restricted}.
+
+models:
+  - name: stg_customers
+    description: "One row per customer account, cleaned from raw.customers (exact duplicate rows removed, ISO country codes, ISO dates)."
+    meta:
+      owner: "Sara Martin (Head of Sales)"
+      steward: "Karim Benali (Analytics Engineer)"
+      domain: customer
+      tier: gold
+    columns:
+      - name: customer_id
+        description: "Technical identifier of the customer account. One person may have several accounts (see duplicates)."
+        data_tests: [unique, not_null]
+      - name: email
+        description: "Login email, trimmed and lower-cased."
+        tags: ['pii']
+        meta: {classification: confidential}
+      - name: first_name
+        description: "Customer first name, formatted in proper case."
+        tags: ['pii']
+        meta: {classification: confidential}
+      - name: last_name
+        description: "Customer last name, formatted in proper case."
+        tags: ['pii']
+        meta: {classification: confidential}
+      - name: phone
+        description: "Customer contact phone number."
+        tags: ['pii']
+        meta: {classification: confidential}
+      - name: birth_date
+        description: "Customer date of birth (ISO date)."
+        tags: ['pii']
+        meta: {classification: restricted}
+      - name: city
+        description: "Customer city of residence."
+        tags: ['pii']
+        meta: {classification: confidential}
+      - name: country_code
+        description: "Two-letter ISO country code of the customer (FR, DE, ES, BE)."
+        data_tests:
+          - accepted_values:
+              values: ['FR', 'DE', 'ES', 'BE']
+      - name: signup_date
+        description: "Date when the customer account was created (ISO date)."
+      - name: has_marketing_consent
+        description: "Boolean flag indicating whether the customer gave marketing consent."
+      - name: loyalty_tier
+        description: "Customer loyalty program tier (lowercase, 'platinium' normalized to 'platinum')."
+        data_tests:
+          - accepted_values:
+              values: ['bronze', 'silver', 'gold', 'platinum'] # vérifier si 'bronze' existe dans customers_clean.csv
+
+  - name: stg_orders
+    description: "One row per customer order, deduplicated by keeping the earliest order_date per order_id."
+    meta:
+      owner: "Sara Martin (Head of Sales)"
+      steward: "Karim Benali (Analytics Engineer)"
+      domain: sales
+      tier: gold
+    columns:
+      - name: order_id
+        description: "Unique technical identifier of the order."
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: "Identifier of the customer account that placed the order."
+      - name: order_date
+        description: "Date when the order was placed (ISO date)."
+      - name: status
+        description: "Normalized order status ('canceled' standardized to 'cancelled')."
+        data_tests:
+          - accepted_values:
+              values: ['pending', 'shipped', 'delivered', 'cancelled', 'returned']
+      - name: channel
+        description: "Sales channel used to place the order (web, mobile_app, marketplace)."
+      - name: shipping_country
+        description: "Two-letter ISO country code for shipping destination (FR, DE, ES, BE)."
+      - name: total_amount_eur
+        description: "Total order amount in EUROS (decimal 10,2), including VAT and shipping fees."
+
+  - name: stg_order_items
+    description: "One row per product line of an order."
+    meta:
+      owner: "Sara Martin (Head of Sales)"
+      steward: "Karim Benali (Analytics Engineer)"
+      domain: sales
+      tier: silver
+    columns:
+      - name: order_item_id
+        description: "Unique technical identifier of the order line item."
+      - name: order_id
+        description: "Identifier of the parent order."
+      - name: product_id
+        description: "Identifier of the purchased product."
+      - name: quantity
+        description: "Number of product units ordered."
+      - name: unit_price_eur
+        description: "Unit price in EUROS (decimal 10,2) at the time of the order."
+
+  - name: stg_payments
+    description: "One row per payment event from the payment provider (captured or refunded)."
+    meta:
+      owner: "Paul Girard (Head of Finance)"
+      steward: "Karim Benali (Analytics Engineer)"
+      domain: finance
+      tier: gold
+    columns:
+      - name: payment_id
+        description: "Unique technical identifier of the payment event."
+      - name: order_id
+        description: "Identifier of the order associated with this payment."
+      - name: payment_date
+        description: "Date when the payment event occurred (ISO date)."
+      - name: method
+        description: "Payment method used (card, paypal, apple_pay, bank_transfer)."
+      - name: amount
+        description: "Payment amount in EUROS with 2 decimal places (decimal 12,2 — NOT in cents)."
+      - name: currency
+        description: "Three-letter currency code of the payment (EUR)."
+      - name: card_last4
+        description: "Last 4 digits of the payment card used (if applicable)."
+        tags: ['pii']
+        meta: {classification: confidential}
+      - name: payment_status
+        description: "Status of the payment event from the payment provider (captured or refunded)."
+
+  - name: stg_products
+    description: "Product catalogue with list prices."
+    meta:
+      owner: "Sara Martin (Head of Sales)"
+      steward: "Karim Benali (Analytics Engineer)"
+      domain: product
+      tier: silver
+    columns:
+      - name: product_id
+        description: "Unique technical identifier of the product."
+      - name: sku
+        description: "Stock Keeping Unit commercial reference code."
+      - name: product_name
+        description: "Commercial name of the product."
+      - name: category
+        description: "Normalized product category in proper case."
+      - name: list_price_eur
+        description: "Standard catalogue list price in EUROS (decimal 10,2)."
+      - name: supplier
+        description: "Supplier name for the product."
+      - name: is_active
+        description: "Boolean flag indicating whether the product is currently active in the catalogue."

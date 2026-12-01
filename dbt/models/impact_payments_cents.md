@@ -1,0 +1,6 @@
+# Impact Analysis: Switching `payments.amount` from Euros to Cents
+
+- **What breaks:** `stg_payments.amount`, `fct_orders` (`refunded_eur`, `net_revenue_eur`), `dim_customers` (`lifetime_net_revenue_eur`), the Sales dashboard, the Finance monthly revenue report, and the Churn prediction ML model will all have monetary figures inflated by 100x (or negative net revenue when refunds in cents exceed gross orders in euros).
+- **Owners to warn:** Paul Girard (Head of Finance — owner of `stg_payments` and Finance report), Sara Martin (Head of Sales — owner of `fct_orders`, `dim_customers`, and Sales dashboard), and Karim Benali (Analytics Engineer / Steward).
+- **Test to add:** Add a value-range check on `stg_payments.amount` (e.g., `0.01 <= amount <= 2000` EUR) and a singular test on `fct_orders` checking `refunded_eur <= gross_revenue_eur` to block silent cent-scale ingestion.
+- **Approval required:** Paul Girard (Finance owner) and Sara Martin (Sales marts owner) must approve the schema/unit change, with technical sign-off from Karim Benali before deployment.
