@@ -9,5 +9,5 @@
     try_cast(unit_price_eur as decimal(10,2))    as list_price_eur,
     supplier,
     is_active = 'Y'                              as is_active
-from read_csv('../../shopfast-kit/data/products.csv', header=true, all_varchar=true)
+from read_csv('../data/raw/products.csv', header=true, all_varchar=true)
   );

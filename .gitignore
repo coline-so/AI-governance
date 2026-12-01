@@ -4,3 +4,7 @@ __pycache__/
 *.duckdb
 data/processed/
 data/restricted/
+dbt/target/
+dbt/logs/
+dbt/.user.yml
+*
