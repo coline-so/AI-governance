@@ -69,7 +69,7 @@ def compare(train: pd.DataFrame, today: pd.DataFrame) -> dict:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p = argparse.ArgumentParser(description="Check for drift between training and scoring datasets")
     p.add_argument("--training-set", type=Path, default=TRAINING_SET)
     p.add_argument("--scoring-set", type=Path, default=SCORING_SET)
     p.add_argument("--report", type=Path, default=REPORT)

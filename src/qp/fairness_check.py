@@ -54,7 +54,7 @@ def evaluate(df: pd.DataFrame, attribute: str) -> dict:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p = argparse.ArgumentParser(description="Check fairness of predictions against fairness_audit.csv")
     p.add_argument("--predictions", type=Path, default=PREDICTIONS)
     p.add_argument("--audit", type=Path, default=AUDIT)
     p.add_argument("--report", type=Path, default=REPORT)
