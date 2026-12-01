@@ -8,3 +8,11 @@ dbt/target/
 dbt/logs/
 dbt/.user.yml
 *
+
+# Autoriser les jeux de données pseudonymisés et les manifests
+!data/
+!data/processed/
+!data/processed/training_set.csv
+!data/processed/scoring_set.csv
+!data/manifests/
+!data/manifests/**
