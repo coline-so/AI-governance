@@ -13,6 +13,7 @@ The Owner sets the scope choices and the thresholds. The Steward puts them into 
 | D5 | Fairness thresholds | Demographic parity ≤ 0.10; equalized odds ≤ 0.15 | Owner | 01/12/2026 |
 | D6 | Drift thresholds | PSI: warning at 0.10, block at 0.25 | Owner | 01/12/2026 |
 | D7 | Retention | Dataset 12 months, model 24 months, logs 12 months | Owner | 01/12/2026 |
+| D8 | Pseudonymisation key | Secret key in `.env`, never in Git, shared between members outside Git | Owner | 01/12/2026 |
 
 The detailed justifications follow. Each one states what we decide, why, what we ruled out, the limit we accept, and how it is checked or revised.
 
@@ -31,7 +32,7 @@ The detailed justifications follow. Each one states what we decide, why, what we
 **What the data says**
 - Orders run from 01/01/2025 to 12/11/2026.
 - Gap between two orders of the same customer: median 89 days, 75th percentile 169 days, **90th percentile 278 days**, 95th percentile 351 days.
-- With T = 12/11/2025 and a 12-month window: about 1,017 labelled customers (1,018 in the dbt pipeline), of which 12.5% are churned (about 127 customers).
+- With T = 12/11/2025 and a 12-month window: about 1,018 labelled customers (dbt pipeline), of which 12.5% are churned (about 127 customers).
 - For comparison, a 180-day window (T = 16/05/2026) would give 1,100 customers and 36% churn, but 180 days is below the 90th percentile of the gaps.
 
 **Ruled out.**
@@ -68,8 +69,8 @@ The detailed justifications follow. Each one states what we decide, why, what we
 - Inequality between groups cannot be measured without knowing the group. We therefore keep the information for checking, but prevent the model from using it directly.
 - The separation applies minimisation (GDPR, art. 5(1)(c)): only the checks access it, and the model does not need it to predict.
 - These are the only "group" attributes available in the ShopFast data we handle (the customers table has no gender or other attribute of this kind).
-- 10-year bands were ruled out: in the test set (about 254 customers), the 10–19 band has 7 people and the others only 32 to 48, which leaves too few true churners per band for a reliable measure. Four wide bands give 46, 60, 60 and 79 customers in the test set.
-- The country is reduced to FR / non-FR: Germany, Belgium and Spain have only 36 to 46 customers each in the test set, and "unknown" 6. Grouping them gives a group (118 customers) large enough to compare with France (130).
+- 10-year bands were ruled out: over the whole training set (about 1,018 customers), the 10–19 band has 31 people and only 3 churners, the 80–89 band 2 people, and the other bands only 14 to 23 churners each, too few for a reliable measure. Four wide bands give 201, 250, 239 and 281 customers, with 26, 32, 28 and 33 churners.
+- The country is reduced to FR / non-FR: Germany, Belgium and Spain each hold only part of the 400 customers outside France, so keeping them apart splits the churners into groups that are too small. Grouped, they give 400 customers and 49 churners, against 588 customers and 74 churners for France.
 
 ---
 
@@ -87,7 +88,7 @@ The detailed justifications follow. Each one states what we decide, why, what we
 - The course gives the rule of thumb: "never publish groups smaller than 5–10 people". We are within that range.
 - We choose the **low end** of the range (5, not 10) because the file is internal: access is limited to the checks (Quality & Privacy, Owner), it is never used by the model, and it is kept for 12 months (D7). The risk is an internal leak, not a publication. The larger k is, the more rows are removed and the less data the fairness audit has for each group, which defeats its purpose.
 
-**What the data says (about 1,017 customers in the churn population).**
+**What the data says (about 1,018 customers in the churn population).**
 - Before any grouping: 7% of rows (71) are in a combination of fewer than 5 customers, of which 10 are unique.
 - After the two groupings: no row is unique, but 2 rows (0.2%) remain in a combination of 2 to 4 customers.
 - These 2 rows are removed from the audit file: 0.2% of rows are lost to reach k ≥ 5 everywhere.
@@ -104,7 +105,8 @@ The detailed justifications follow. Each one states what we decide, why, what we
 **Decision.**
 - Demographic parity: the gap between the targeting rate of the most-targeted group and that of the least-targeted group does not exceed 0.10 (10 points), for each audit attribute (age band and FR / non-FR, see D3).
 - Equalized odds: the maximum gap in error rates between groups (churners missed, customers wrongly flagged) does not exceed 0.15.
-- A group of fewer than 30 people in the test set is flagged in the report, and its result is read with caution.
+- The gaps are computed on **out-of-fold predictions over the whole training set** (each customer is predicted by a model that did not see them during training), not on the test set alone. Performance metrics (such as ROC-AUC) can stay on the test set.
+- A group with fewer than 10 true churners is marked "insufficient" and is not evaluated. A group of fewer than 30 people is flagged in the report, and its result is read with caution.
 - A failure of this check blocks approval.
 
 **Why: the reason for a fairness check.**
@@ -121,10 +123,10 @@ The detailed justifications follow. Each one states what we decide, why, what we
 - Equalized odds is noisier than parity: it depends on the small number of true churners in each group. We therefore accept a wider threshold (0.15).
 - The threshold must be achievable without hiding a real problem: since a failure blocks approval, a threshold that is too strict would produce failures that are only noise.
 
-**What the data says.** Group sizes in the test set (about 254 customers) with the groupings from D3: 18–29: 46; 30–44: 60; 45–59: 60; 60 and over: 79; unknown age (excluded): 9; France: 130, outside France: 118. All compared groups exceed 30 people. With 10-year bands and a per-country breakdown, several groups would have stayed small (7 people for 10–19), making the gaps unstable. However, the test set contains only about 27 true churners (12.5% of 254), i.e. 5 to 7 per age band: the equalized-odds gaps rest on very few cases and fluctuate strongly. They are read as an alert, not as a precise measure, and the model card states the number of churners per group.
+**What the data says.** On the whole training set (about 1,018 customers, about 127 churners), with the groupings from D3: 18–29: 201 customers, 26 churners; 30–44: 250 and 32; 45–59: 239 and 28; 60 and over: 281 and 33; unknown age (excluded): 46; France: 588 and 74; outside France: 400 and 49. Every compared group has at least 26 true churners, above the minimum of 10. On the test set alone (about 254 customers), there would be only about 27 true churners, i.e. 5 to 7 per age band: every age band would be "insufficient" and the fairness result on age would be unknown, although the model card must state fairness results. This is why the gaps are computed out-of-fold on the whole set. With 10-year bands, the 10–19 and 80–89 bands (3 and 0 churners) would still be insufficient and the other bands would rest on 14 to 23 churners (see D3). Even with about 30 churners per group, the equalized-odds gaps remain noisy: they are read as an alert, not as a precise measure, and the model card states the number of churners per group.
 
 **Ruled out.**
-- 0.05: too strict with groups of 45 to 80 people, it would fail on simple random fluctuation.
+- 0.05: too strict with groups of about 30 churners, it would fail on simple random fluctuation.
 - 0.20: wide enough to let through gaps we would consider troubling.
 - 10-year bands and a per-country breakdown: groups too small (see D3).
 
@@ -156,8 +158,23 @@ The detailed justifications follow. Each one states what we decide, why, what we
 
 ---
 
+## D8 — Pseudonymisation key
+
+**Decision.** The customer identifier is replaced by a code computed with HMAC-SHA256 and a secret key. The key is stored in a `.env` file that is never committed to Git (`.env` is listed in `.gitignore`) and is shared between the members who run the pipeline outside Git. There is no key in the repo, not even a demo key: without the key, `pseudonymise.py` stops with an error.
+
+**Why.**
+- A plain hash without a key can be broken by trying every possible identifier. With a secret key, the attacker cannot redo the computation.
+- Keeping the key apart from the data prevents a single theft from allowing re-identification: the repo and the data files alone are not enough.
+- Changing the key amounts to re-pseudonymising, which is used at the end of retention.
+
+**Accepted limit.** Pseudonymised data remains personal data, because the key makes it possible to find the person (GDPR, art. 4(5)). The GDPR therefore applies to the training set. The key is only as safe as the way it is shared between members: it must never be sent through the repo, an issue or a pull request.
+
+---
+
 ## Change history
 
 | Date | Decision | Old value | New value | Reason | Author |
 |---|---|---|---|---|---|
-| 01/12/2026 | D1 to D7 | — | Initial values | Creation of the register | Owner |
+| 01/12/2026 | D1 to D8 | — | Initial values | Creation of the register | Owner |
+| 01/12/2026 | D1 | 180 days, T = 16/05/2026 | 12 months, T = 12/11/2025 | Align with the glossary (`churned_customer`) and the dbt `ref_date`; 180 days is below the 90th percentile of the gaps (278 days) | Owner |
+| 01/12/2026 | D8 | Public demo key in the repo | Secret key in `.env`, never in Git | The key must stay apart from the data (art. 4(5)) | Owner |
