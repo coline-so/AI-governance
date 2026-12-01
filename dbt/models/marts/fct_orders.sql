@@ -15,6 +15,7 @@ select
     o.shipping_country,
     o.total_amount_eur                                   as gross_revenue_eur,
     coalesce(p.amount_refunded, 0)                       as refunded_eur,
-    round((o.total_amount_eur - coalesce(p.amount_refunded, 0)) / 1.20, 2) as net_revenue_eur
+    round((o.total_amount_eur - coalesce(p.amount_refunded, 0)) / 1.20::decimal(10,2), 2) as net_revenue_eur
 from {{ ref('stg_orders') }} o
 left join pay p using (order_id)
+order by o.order_id

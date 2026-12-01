@@ -4,8 +4,6 @@ select
     c.first_name,
     c.last_name,
     c.email,
-    c.birth_date,
-    c.postal_code,
     c.country_code,
     c.loyalty_tier,
     c.signup_date,

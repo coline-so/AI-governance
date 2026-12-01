@@ -1,0 +1,49 @@
+name: ShopFast Custodian & Governance CI
+
+on:
+  push:
+    branches: [main, custodian]
+  pull_request:
+    branches: [main]
+
+jobs:
+  governance-pipeline:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install "datacontract-cli[duckdb]"
+
+      - name: Build dbt models and run schema tests
+        working-directory: dbt
+        run: dbt build --profiles-dir .
+
+      - name: Export pseudonymised datasets and verify SHA-256 manifest
+        env:
+          SHOPFAST_PSEUDO_KEY: ${{ secrets.SHOPFAST_PSEUDO_KEY }}
+        run: |
+          python -m src.custodian.export_training_set
+          python -m src.custodian.verify_rebuild
+
+      - name: Run 90-day RBAC access tests
+        run: pytest tests/test_access.py -v
+
+      - name: Validate ODCS v3.0.2 data contract
+        run: |
+          datacontract lint governance/churn_contract.yaml
+          datacontract test governance/churn_contract.yaml
+
+      - name: Run PII gate check
+        run: python -m src.qp.pii_check

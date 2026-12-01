@@ -7,3 +7,8 @@ data/restricted/
 dbt/target/
 dbt/logs/
 dbt/.user.yml
+dbt/target/
+dbt/logs/
+dbt/.user.yml
+data/processed/*.csv
+data/processed/*.csv
