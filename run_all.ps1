@@ -18,16 +18,26 @@ Write-Host "4. Tests d'accès RBAC (90 jours)..." -ForegroundColor Cyan
 pytest tests/test_access.py -v
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Write-Host "5. Contrôle PII gate..." -ForegroundColor Cyan
+Write-Host "5. Validation du contrat de données ODCS (v3.0.2)..." -ForegroundColor Cyan
+datacontract lint governance\churn_contract.yaml
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+datacontract test governance\churn_contract.yaml
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "6. Contrôle PII gate..." -ForegroundColor Cyan
 python -m src.qp.pii_check
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Write-Host "6. Entraînement reproductible du modèle..." -ForegroundColor Cyan
+Write-Host "7. Entraînement reproductible du modèle..." -ForegroundColor Cyan
 python -m src.custodian.train
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+Write-Host "8. Audit Fairness & Drift..." -ForegroundColor Cyan
 python -m src.qp.fairness_audit
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 python -m src.qp.fairness_check
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 python -m src.qp.drift_check
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "Pipeline complet terminé avec succès !" -ForegroundColor Green
