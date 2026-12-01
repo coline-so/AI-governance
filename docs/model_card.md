@@ -5,7 +5,7 @@ Following the *Model Cards for Model Reporting* format (Mitchell et al.). Author
 ## Model details
 
 - **Model type:** logistic regression (`scikit-learn`), binary classifier.
-- **Version:** v0.1 (no trained model committed yet — this card is being written ahead of the first run, per the project's checkpoint process).
+- **Version:** v1.0 — first real training run, Custodian, commit `750a2da`, dataset fingerprint `93a2c101...` (`reports/metrics.json`, `data/manifests/training_set.json`), random seed 42.
 - **Date:** 2026-12-01.
 - **Owner:** Coline (Owner & Lead) — approves the model for use (`governance/approval_workflow.md`).
 - **Steward:** Wassim (Steward) — owns this card, the datasheet, the glossary and the data contract.
@@ -13,7 +13,7 @@ Following the *Model Cards for Model Reporting* format (Mitchell et al.). Author
 
 ## Intended use
 
-Score each in-scope ShopFast customer account with a probability of churning (see `churned` in the glossary and `decisions.md` D1). The score is used **only** to prioritise the contact order of **monthly loyalty / retention campaigns** run by the Marketing team. Every send is reviewed and validated by a marketer before it goes out: the model never contacts a customer on its own.
+Score each in-scope ShopFast customer account with a probability of churning (see `churned_customer` in the glossary, column `is_churned` in the built table, and `decisions.md` D1). The score is used **only** to prioritise the contact order of **monthly loyalty / retention campaigns** run by the Marketing team. Every send is reviewed and validated by a marketer before it goes out: the model never contacts a customer on its own.
 
 ## Forbidden uses
 
@@ -31,21 +31,30 @@ Reused directly from the Owner's risk memo (`governance/ai_act_risk_memo.md` §6
 
 Audited groups (never used as model features — `decisions.md` D3): **age band** (18–29, 30–44, 45–59, 60+) and **country** (France / outside France). Kept in a separate access-restricted file (`data/restricted/fairness_audit.csv`) and joined only for the fairness check.
 
-## Metrics — **TBD (pending training run)**
+## Metrics
 
-To be filled once `src/train.py` has produced a model and `reports/` holds real output:
+**Classification (`reports/metrics.json`, first real run, 1,132 rows, seed 42):**
 
-- Classification metrics on a held-out test set (precision, recall, ROC-AUC) — accuracy alone is not meaningful given the ~12.5% positive rate (`docs/datasheet.md`, Limits).
-- **Fairness** (`src/qp/fairness_check.py`): demographic parity gap and equalized odds gap per audited attribute, against the Owner's thresholds (`decisions.md` D5: parity ≤ 0.10, equalized odds ≤ 0.15). A group under 30 people is flagged, not hidden.
-- **Drift** (`src/qp/drift_check.py`): PSI per feature against the most recent scoring set (`decisions.md` D6: warning ≥ 0.10, block ≥ 0.25).
+| Metric | Value |
+|---|---|
+| Accuracy | 0.513 |
+| F1 score | 0.193 |
+| ROC-AUC | 0.463 |
+| Rows predicted churned | 529 / 1,132 (47%) |
+
+**Reading these numbers (do not hide the problem):** ROC-AUC of 0.463 is **below 0.5** — on this run, the model ranks customers no better than chance, and slightly worse. The model predicts 47% of customers as churned, far above the ~12.5% actual churn rate recorded in `docs/datasheet.md` and `decisions.md` D1: it is drastically over-predicting churn. Accuracy (0.513) is not informative here given the class imbalance — it is barely above what a model predicting a single constant class would score by chance on a near-balanced error split, and far below what a model that learned the imbalance should reach (~87.5%, i.e. always predicting "not churned"). **These results do not currently clear the Owner go/no-go gate** (`approval_workflow.md` §1, step 4): the Steward's signature on this card should be read as "the reporting is honest and complete", not as "the model is fit for use". The Custodian and Owner need to decide whether this is a training bug (e.g. the model trained to predict the wrong target, or on unscaled/leaky features) or a genuine first-pass baseline to iterate on — out of scope for the Steward to diagnose further.
+
+**Fairness** (`src/qp/fairness_check.py`): demographic parity gap and equalized odds gap per audited attribute, against the Owner's thresholds (`decisions.md` D5: parity ≤ 0.10, equalized odds ≤ 0.15), computed out-of-fold over the whole training set. A group with fewer than 10 true churners is marked insufficient; a group under 30 people is flagged, not hidden. **Not yet run / no report committed** (`reports/` holds only `metrics.json`) — Quality & Privacy.
+
+**Drift** (`src/qp/drift_check.py`): PSI per feature against the most recent scoring set (`decisions.md` D6: warning ≥ 0.10, block ≥ 0.25). **Not yet run / no report committed** — Quality & Privacy.
 
 ## Evaluation data
 
-A held-out split of `training_set.csv`, same population and cutoff rules as the training data (`docs/datasheet.md`). **TBD**: exact split method and size, set by the Custodian when `src/train.py` is built.
+The metrics above are computed on `data/processed/training_set.csv` (1,132 rows) itself, built with `ref_date = 2025-11-12` (`src/custodian/train.py`, `reports/metrics.json`). A separate `scoring_set.csv` exists (`ref_date = 2026-11-12`, label `is_churned` null by construction) for applying the model, not for evaluating it. **Open question for the Custodian**: whether the reported metrics come from a genuine held-out split or from scoring the training rows themselves — the latter would overstate performance, which would make the already-poor ROC-AUC (0.463) even more concerning.
 
 ## Training data
 
-See `docs/datasheet.md` for the full description, collection process, cleaning steps and personal-data handling. Summary: ShopFast customers + orders, January 2025 → November 2026, 7 behaviour features + 1 pseudonymised id, label computed with a 12-month (365-day) post-cutoff window (`decisions.md` D1) — the same window as the glossary's `churned_customer`.
+See `docs/datasheet.md` for the full description, collection process, cleaning steps and personal-data handling. Summary: ShopFast customers + orders, January 2025 → November 2026, 8 behaviour features (`tenure_days`, `orders_count_before_ref`, `orders_last_12m`, `total_net_revenue_eur`, `avg_basket_eur`, `recency_days`, `loyalty_tier`, `has_marketing_consent`) + 1 pseudonymised id, label `is_churned` computed with a 12-month (365-day) post-cutoff window (`decisions.md` D1) — the same window as the glossary's `churned_customer`.
 
 ## Limits
 

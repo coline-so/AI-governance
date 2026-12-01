@@ -1,19 +1,25 @@
 # Data contract — churn training set
 #
-# Status: DRAFT. This is the contract between the Steward (this file, the
-# schema the Owner/DPO can audit) and the Custodian (Thierry — the pipeline
-# that must produce exactly this). The exact column list below is a proposal
-# built from the existing marts (dim_customers, fct_orders) and the decisions
-# in governance/decisions.md (D1, D3, D8); it becomes binding only once
-# Thierry confirms he can build it as described. Any later change to a name,
-# a type or a removal is a breaking change (see approval_workflow.md §5).
+# Status: CONFIRMED (2026-12-01). Column names below are aligned with the
+# table actually built by the Custodian (dbt/models/marts/ml_churn_training.sql,
+# exported by src/custodian/export_training_set.py). The original draft used
+# different names (lifetime_orders_before_cutoff, days_since_signup_at_cutoff,
+# churned...) before the Custodian's build; updated to match reality rather
+# than keep a contract that documents a table that was never actually built.
+#
+# NOTE for the team: the Custodian also wrote a second, independent contract
+# at governance/churn_contract.yaml (ODCS v3.0.2), covering the same table.
+# The two should be reconciled into one before the next approval cycle
+# (approval_workflow.md §1, step 2 — "a document is missing, out of date, or
+# contradicts the reports" blocks the Steward's signature). Flagged, not
+# resolved here: deciding which one is authoritative is a team decision.
 
 apiVersion: v1
 kind: DataContract
 id: shopfast.ml.training_set
 info:
   title: "ShopFast churn model — training set"
-  version: "0.1.0-draft"
+  version: "1.0.0"
   owner: "Coline (Owner & Lead)"
   steward: "Wassim (Steward)"
   custodian: "Thierry (Custodian)"
@@ -43,56 +49,67 @@ schema:
           project's access controls (governance/access/).
         constraints: [not_null, unique, "length = 16", "matches ^[0-9a-f]{16}$"]
 
-      - name: lifetime_orders_before_cutoff
-        type: integer
-        classification: behaviour
-        description: "Count of non-cancelled orders with order_date on or before the cutoff."
-        constraints: [not_null, "between 0 and 10000"]
-
-      - name: lifetime_net_revenue_eur_before_cutoff
-        type: float
-        classification: behaviour
-        description: "Sum of net_revenue_eur (fct_orders) for orders on or before the cutoff."
-        constraints: [not_null, "between 0 and 1000000"]
-
-      - name: days_since_signup_at_cutoff
-        type: integer
-        classification: behaviour
-        description: "Cutoff date minus dim_customers.signup_date, in days."
-        constraints: [not_null, "between 0 and 36500"]
-
-      - name: days_since_last_order_at_cutoff
-        type: integer
-        classification: behaviour
-        description: >
-          Cutoff date minus the last non-cancelled order date on or before
-          the cutoff. By construction, every row is an "active customer"
-          (dbt/models/glossary.md), so this stays within one year.
-        constraints: [not_null, "between 0 and 365"]
-
       - name: loyalty_tier
         type: string
         classification: behaviour
         description: "Commercial segment assigned by ShopFast (dim_customers.loyalty_tier). Not a protected attribute, but combined with age_band/country in the audit file for k-anonymity (D4)."
         constraints: [not_null, "in [bronze, silver, gold, platinum]"]
 
-      - name: primary_channel
-        type: string
-        classification: behaviour
-        description: "Most-used sales channel before the cutoff (fct_orders.channel)."
-        constraints: [not_null, "in [web, mobile_app, marketplace]"]
-
       - name: has_marketing_consent
         type: boolean
         classification: behaviour
-        description: "dim_customers.has_marketing_consent. Customers who objected (D2, GDPR art. 21) are excluded from the whole table, not just flagged here."
+        description: "dim_customers.has_marketing_consent, cast to 0/1. Customers who objected (D2, GDPR art. 21) are excluded from the whole table, not just flagged here."
         constraints: [not_null]
 
-      - name: churned
+      - name: tenure_days
+        type: integer
+        classification: behaviour
+        description: "Cutoff date minus dim_customers.signup_date, in days (was named days_since_signup_at_cutoff in the draft)."
+        constraints: [not_null, "between 0 and 36500"]
+
+      - name: orders_count_before_ref
+        type: integer
+        classification: behaviour
+        description: "Count of non-cancelled, non-returned orders with order_date strictly before the cutoff (was lifetime_orders_before_cutoff in the draft)."
+        constraints: [not_null, "between 0 and 10000"]
+
+      - name: orders_last_12m
+        type: integer
+        classification: behaviour
+        description: "Count of those same orders placed in the 365 days immediately before the cutoff. New column, not in the original draft."
+        constraints: [not_null, "between 0 and 10000"]
+
+      - name: total_net_revenue_eur
+        type: float
+        classification: behaviour
+        description: "Sum of net_revenue_eur (fct_orders) for orders strictly before the cutoff; can be negative if refunds exceed gross orders (was lifetime_net_revenue_eur_before_cutoff in the draft)."
+        constraints: [not_null, "between -500 and 1000000"]
+
+      - name: avg_basket_eur
+        type: float
+        classification: behaviour
+        description: "Average net_revenue_eur per order before the cutoff; 0 if no prior orders. New column, not in the original draft."
+        constraints: [not_null, "between -500 and 1000000"]
+
+      - name: recency_days
+        type: integer
+        classification: behaviour
+        description: >
+          Cutoff date minus the last non-cancelled, non-returned order date
+          before the cutoff (signup_date if none). Was days_since_last_order_at_cutoff
+          in the draft; no longer capped at 365 days by construction, since
+          "in scope" is now defined by signup_date alone, not by active_customer.
+        constraints: [not_null, "between 0 and 36500"]
+
+      - name: is_churned
         type: boolean
         classification: label
-        description: "1 if no non-cancelled order in the 12 months (365 days) after the cutoff, else 0 (decisions.md D1)."
-        constraints: [not_null]
+        description: "1 if zero non-cancelled, non-returned orders in the 12 months (365 days) after the cutoff, else 0; null on the scoring set (decisions.md D1). Was named churned in the draft."
+        constraints: [not_null, "nullable only on the scoring set, never on the training set"]
+
+# Removed from the original draft: primary_channel was proposed but never
+# built by the Custodian (not in dbt/models/marts/ml_churn_training.sql).
+# Not a breaking change against anything that was ever shipped.
 
 # Columns that must NEVER appear in this table, at any stage of the pipeline,
 # under any name (see docs/datasheet.md, "Données personnelles" and

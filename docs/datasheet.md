@@ -12,11 +12,11 @@ This dataset exists to **predict customer churn** so ShopFast's Marketing team c
 
 One row = one customer account that is an `active_customer` (see glossary) as of the frozen reference date **2025-11-12**. Each row holds:
 
-- 7 behaviour features computed strictly **before** the cutoff date (order history, revenue, tenure, channel, loyalty tier, marketing consent) — see `training_set.yml` for the exact list and types;
+- 8 behaviour features computed strictly **before** the cutoff date: `tenure_days`, `orders_count_before_ref`, `orders_last_12m`, `total_net_revenue_eur`, `avg_basket_eur`, `recency_days`, `loyalty_tier`, `has_marketing_consent` — see `training_set.yml` for the exact list and types (`primary_channel`, proposed in an earlier draft, was never built);
 - 1 pseudonymised join key (`pseudo_id`);
-- 1 label, `churned` (`0`/`1`), computed **after** the cutoff, following the model's 12-month (365-day) window (`decisions.md` D1) — now the **same** definition as the glossary's `churned_customer` (no more distinct generic vs. model-specific window: one term, one definition across the project).
+- 1 label, `is_churned` (`0`/`1`), computed **after** the cutoff, following the model's 12-month (365-day) window (`decisions.md` D1) — now the **same** definition as the glossary's `churned_customer` (no more distinct generic vs. model-specific window: one term, one definition across the project).
 
-Row count: **TBD** (first build not yet run — Custodian).
+Row count: **1,132** customer accounts (first real build, Custodian, commit `750a2da`, `reports/metrics.json`). Close to the ~1,018–1,100 estimates in `decisions.md` D1 — the small difference comes from the final eligibility rule (`signup_date < cutoff`), not from a change of window.
 
 ## Collection process
 
