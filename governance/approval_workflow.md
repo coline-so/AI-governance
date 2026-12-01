@@ -13,7 +13,6 @@ The **Custodian** prepares (builds the dataset and runs the pipeline) but does n
 | 3 | **DPO** | The processing complies with the GDPR | `ai_act_risk_memo.md` §4, DPIA, legal basis, opposition mechanism, retention | the opinion is unfavourable |
 | 4 | **Owner** | Final decision: status of the model | 3 signatures above | one of the three previous signatories refuses |
 
-**DPO (D9):** a third party outside the four project roles, because the team must not judge its own work. For the demo, the opinion is simulated.
 
 **Final statuses (step 4):**
 - *Approved*: everything is green; the model is used to prioritise marketing actions with human review.
@@ -38,7 +37,7 @@ The **Custodian** prepares (builds the dataset and runs the pipeline) but does n
 | Breaking change to the contract | rename, removal or unit change of a column | `datacontract breaking` in CI |
 | Invalid RACI | a row with zero or several `A` | `governance/check_raci.py` |
 
-**Warnings (do not block, but must be read and explained in the model card):** PSI between 0.10 and 0.25; a group of fewer than 30 people in the fairness test set; the number of rows removed from the audit file.
+**Warnings (do not block, but must be read and explained in the model card):** PSI between 0.10 and 0.25; a group of fewer than 30 people in the fairness evaluation set (a group with fewer than 10 true churners is marked insufficient); the number of rows removed from the audit file.
 
 What does not block by machine but by signature: an unfavourable DPO opinion, a missing model card, a change of purpose.
 

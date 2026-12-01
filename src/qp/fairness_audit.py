@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -10,6 +11,7 @@ from src.qp.pseudonymise import get_key, pseudonymise
 CUSTOMERS = Path("data/raw/customers.csv")
 TRAINING_SET = Path("data/processed/training_set.csv")
 OUTPUT = Path("data/restricted/fairness_audit.csv")
+PRIVACY_REPORT = Path("reports/privacy_report.json")
 
 REF_DATE = pd.Timestamp("2025-11-12")
 AGE_BINS = [18, 30, 45, 60, 200]
@@ -21,6 +23,10 @@ COUNTRY_MAP = {
     "be": "BE", "bel": "BE", "belgium": "BE", "belgique": "BE",
     "es": "ES", "esp": "ES", "spain": "ES", "espagne": "ES",
 }
+
+K = 5
+QUASI_IDENTIFIERS = ["age_band", "country", "loyalty_tier"]
+GENERALISED = "all"
 
 
 def parse_mixed_date(s: pd.Series) -> pd.Series:
@@ -41,11 +47,44 @@ def normalise_country(s: pd.Series) -> pd.Series:
     return s.astype("string").str.strip().str.lower().map(COUNTRY_MAP).fillna("unknown")
 
 
-def build(customers_path: Path, training_path: Path, key: bytes) -> pd.DataFrame:
+def country_group(s: pd.Series) -> pd.Series:
+    country = normalise_country(s)
+    return country.where(country.isin(["FR", "unknown"]), "non-FR")
+
+
+def normalise_tier(s: pd.Series) -> pd.Series:
+    return s.astype("string").str.strip().str.lower().replace({"platinium": "platinum"})
+
+
+def _class_size(df: pd.DataFrame) -> pd.Series:
+    return df.groupby(QUASI_IDENTIFIERS)["pseudo_id"].transform("size")
+
+
+def enforce_k_anonymity(df: pd.DataFrame, k: int = K) -> tuple[pd.DataFrame, dict]:
+    df = df.copy()
+    size = _class_size(df)
+    report = {"k": k, "rows_before": len(df),
+              "rows_below_k_before": int((size < k).sum()),
+              "unique_rows_before": int((size == 1).sum())}
+
+    for step, col in enumerate(["age_band", "country"], start=1):
+        small = _class_size(df) < k
+        df.loc[small, col] = GENERALISED
+        report[f"step{step}_{col}_generalised"] = int(small.sum())
+
+    small = _class_size(df) < k
+    report["rows_removed"] = int(small.sum())
+    df = df.loc[~small]
+    report["rows_after"] = len(df)
+    report["share_removed"] = round(report["rows_removed"] / max(report["rows_before"], 1), 4)
+    report["k_min_after"] = int(_class_size(df).min()) if len(df) else None
+    return df, report
+
+
+def build(customers_path: Path, training_path: Path, key: bytes) -> tuple[pd.DataFrame, dict]:
     if not training_path.exists():
         raise FileNotFoundError(
-            f"{training_path} not found: run the Custodian pipeline first "
-            "(the audit file must match the training population)."
+            f"{training_path} not found"
         )
     c = pd.read_csv(customers_path, dtype=str, keep_default_na=False)
     c = c.drop_duplicates(subset="customer_id", keep="first")
@@ -53,7 +92,8 @@ def build(customers_path: Path, training_path: Path, key: bytes) -> pd.DataFrame
     audit = pd.DataFrame({
         "pseudo_id": c["customer_id"].map(lambda i: pseudonymise(i, key)),
         "age_band": age_band(parse_mixed_date(c["birth_date"])),
-        "country": normalise_country(c["country"]),
+        "country": country_group(c["country"]),
+        "loyalty_tier": normalise_tier(c["loyalty_tier"]),
     })
 
     population = pd.read_csv(training_path, usecols=["pseudo_id"], dtype=str)["pseudo_id"]
@@ -64,7 +104,9 @@ def build(customers_path: Path, training_path: Path, key: bytes) -> pd.DataFrame
             "is everyone using the same SHOPFAST_PSEUDO_KEY?"
         )
     audit = audit[audit["pseudo_id"].isin(population)]
-    return audit.sort_values("pseudo_id").reset_index(drop=True)
+    audit, report = enforce_k_anonymity(audit)
+    audit = audit.drop(columns="loyalty_tier")
+    return audit.sort_values("pseudo_id").reset_index(drop=True), report
 
 
 def main() -> None:
@@ -72,15 +114,21 @@ def main() -> None:
     p.add_argument("--customers", type=Path, default=CUSTOMERS)
     p.add_argument("--training-set", type=Path, default=TRAINING_SET)
     p.add_argument("--output", type=Path, default=OUTPUT)
+    p.add_argument("--privacy-report", type=Path, default=PRIVACY_REPORT)
     args = p.parse_args()
 
-    audit = build(args.customers, args.training_set, get_key())
+    audit, report = build(args.customers, args.training_set, get_key())
     args.output.parent.mkdir(parents=True, exist_ok=True)
     audit.to_csv(args.output, index=False, lineterminator="\n")
+    args.privacy_report.parent.mkdir(parents=True, exist_ok=True)
+    args.privacy_report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
     print(f"fairness_audit: {len(audit)} rows -> {args.output}")
     for col in ("age_band", "country"):
         print(f"  {col}: {audit[col].value_counts().sort_index().to_dict()}")
+    print(f"k-anonymity (k>={report['k']}): {report['rows_below_k_before']} rows below k before, "
+          f"{report['rows_removed']} removed ({report['share_removed']:.2%}), "
+          f"k_min after = {report['k_min_after']} -> {args.privacy_report}")
 
 
 if __name__ == "__main__":
