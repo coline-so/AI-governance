@@ -4,4 +4,4 @@ select
     cast(product_id as integer)        as product_id,
     cast(quantity as integer)          as quantity,
     cast(unit_price_eur as decimal(10,2)) as unit_price_eur
-from read_csv('../../shopfast-kit/data/order_items.csv', header=true, all_varchar=true)
+from read_csv('../data/raw/order_items.csv', header=true, all_varchar=true)

@@ -7,4 +7,4 @@ select
     currency,
     card_last4,
     status                             as payment_status
-from read_csv('../../shopfast-kit/data/payments.csv', header=true, all_varchar=true)
+from read_csv('../data/raw/payments.csv', header=true, all_varchar=true)

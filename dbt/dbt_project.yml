@@ -13,3 +13,5 @@ models:
       +materialized: view
     marts:
       +materialized: table
+vars:
+  ref_date: '2025-11-12'

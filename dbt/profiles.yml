@@ -4,5 +4,5 @@ shopfast:
   outputs:
     dev:
       type: duckdb
-      path: shopfast.duckdb
+      path: ../data/processed/shopfast.duckdb
       threads: 2
