@@ -6,3 +6,4 @@ dbt-duckdb==1.11.1
 scikit-learn==1.7.2
 fairlearn==0.13.0
 pytest==8.4.2
+python-dotenv
