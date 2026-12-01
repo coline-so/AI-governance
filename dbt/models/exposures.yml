@@ -1,12 +1,33 @@
 version: 2
 
 exposures:
+  - name: sales_dashboard
+    type: dashboard
+    maturity: high
+    owner:
+      name: Sales Team
+      email: sales@shopfast.local
+    description: "Tableau de bord des ventes alimenté par fct_orders et dim_customers."
+    depends_on:
+      - ref('fct_orders')
+      - ref('dim_customers')
+
+  - name: finance_monthly_revenue_report
+    type: analysis
+    maturity: high
+    owner:
+      name: Finance Team
+      email: finance@shopfast.local
+    description: "Rapport mensuel du chiffre d'affaires net et des remboursements."
+    depends_on:
+      - ref('fct_orders')
+
   - name: churn_model
     type: ml
     maturity: medium
     owner:
-      name: Custodian
-      email: custodian@shopfast.local
-    description: "Modèle de prédiction du churn entraîné à partir de ml_churn_training (sans exposition directe des emails)."
+      name: Coline
+      email: coline@shopfast.local
+    description: "Modèle de prédiction du churn marketing entraîné sur ml_churn_training (sans exposition des emails)."
     depends_on:
       - ref('ml_churn_training')

@@ -82,24 +82,6 @@ models:
       - name: total_amount_eur
         description: "Total order amount in EUROS (decimal 10,2), including VAT and shipping fees."
 
-  - name: stg_order_items
-    description: "One row per product line of an order."
-    meta:
-      owner: "Sara Martin (Head of Sales)"
-      steward: "Karim Benali (Analytics Engineer)"
-      domain: sales
-      tier: silver
-    columns:
-      - name: order_item_id
-        description: "Unique technical identifier of the order line item."
-      - name: order_id
-        description: "Identifier of the parent order."
-      - name: product_id
-        description: "Identifier of the purchased product."
-      - name: quantity
-        description: "Number of product units ordered."
-      - name: unit_price_eur
-        description: "Unit price in EUROS (decimal 10,2) at the time of the order."
 
   - name: stg_payments
     description: "One row per payment event from the payment provider (captured or refunded)."
@@ -128,25 +110,3 @@ models:
       - name: payment_status
         description: "Status of the payment event from the payment provider (captured or refunded)."
 
-  - name: stg_products
-    description: "Product catalogue with list prices."
-    meta:
-      owner: "Sara Martin (Head of Sales)"
-      steward: "Karim Benali (Analytics Engineer)"
-      domain: product
-      tier: silver
-    columns:
-      - name: product_id
-        description: "Unique technical identifier of the product."
-      - name: sku
-        description: "Stock Keeping Unit commercial reference code."
-      - name: product_name
-        description: "Commercial name of the product."
-      - name: category
-        description: "Normalized product category in proper case."
-      - name: list_price_eur
-        description: "Standard catalogue list price in EUROS (decimal 10,2)."
-      - name: supplier
-        description: "Supplier name for the product."
-      - name: is_active
-        description: "Boolean flag indicating whether the product is currently active in the catalogue."

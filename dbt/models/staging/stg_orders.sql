@@ -22,10 +22,13 @@ with src as (
 deduped as (
     select
         *,
-        row_number() over (partition by order_id order by parsed_order_date asc) as rn
+        row_number() over (
+    partition by order_id
+    order by parsed_order_date asc, status asc, total_amount_eur desc, channel asc, shipping_country asc
+        ) as rn
     from src
-    where parsed_order_date is not null                 -- élimine les 11 commandes sans date
-      and parsed_order_date <= date '2026-11-12'        -- élimine les 5 commandes datées de 2027
+    where parsed_order_date is not null                
+      and parsed_order_date <= date '2026-11-12'        
 )
 select
     d.order_id,
@@ -37,5 +40,5 @@ select
     d.total_amount_eur
 from deduped d
 inner join {{ ref('stg_customers') }} c
-    on d.customer_id = c.customer_id                    -- élimine les 14 commandes de clients inconnus
+    on d.customer_id = c.customer_id                    
 where d.rn = 1

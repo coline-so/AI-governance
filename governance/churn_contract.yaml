@@ -1,0 +1,185 @@
+apiVersion: v3.0.2
+kind: DataContract
+id: shopfast-churn-training-contract
+name: ShopFast Churn Training & Scoring Dataset Contract
+version: 1.0.0
+status: active
+domain: customer-analytics
+dataProduct: shopfast-churn-prediction
+tenant: ShopFast
+
+description:
+  purpose: >
+    Governed data contract (ODCS v3.0.2) defining deterministic generation,
+    HMAC-SHA256 pseudonymisation, and quality rules for the ShopFast customer
+    churn training and scoring datasets (GDPR / CTP4 compliance).
+  usage: >
+    Out-of-fold training and evaluation of the customer churn prediction model.
+    Data Science read access is restricted to a 90-day window via the governed
+    view gov.v_ds_churn_training.
+  limitations: >
+    Direct identifiers (customer_id, email, first_name, last_name, phone,
+    postal_code, birth_date) and geographic attributes (country, country_code -
+    Decision D3) are strictly prohibited. Committing pseudonymised CSV exports
+    to Git is forbidden.
+
+servers:
+  - server: local-duckdb-csv
+    type: local
+    path: data/processed/training_set.csv
+    format: csv
+    delimiter: ","
+
+schema:
+  - name: ml_churn_training
+    physicalName: data/processed/training_set.csv
+    description: Pseudonymised customer feature table for training (ref_date = 2025-11-12) and scoring (ref_date = 2026-11-12).
+    properties:
+      - name: pseudo_id
+        logicalType: string
+        physicalType: VARCHAR(16)
+        required: true
+        unique: true
+        primaryKey: true
+        classification: pseudonymised
+        description: Customer identifier pseudonymised using HMAC-SHA256 truncated to 16 lowercase hex characters.
+        quality:
+          - type: sql
+            description: Must match exactly 16 lowercase hexadecimal characters.
+            query: "SELECT COUNT(*) FROM ml_churn_training WHERE NOT regexp_matches(pseudo_id, '^[0-9a-f]{16}$')"
+            mustBe: 0
+
+      - name: loyalty_tier
+        logicalType: string
+        physicalType: VARCHAR
+        required: true
+        classification: internal
+        description: Normalized customer loyalty tier.
+        quality:
+          - type: sql
+            description: Allowed values for loyalty_tier (bronze, silver, gold, platinum).
+            query: "SELECT COUNT(*) FROM ml_churn_training WHERE loyalty_tier NOT IN ('bronze', 'silver', 'gold', 'platinum')"
+            mustBe: 0
+
+      - name: has_marketing_consent
+        logicalType: integer
+        physicalType: INTEGER
+        required: true
+        classification: internal
+        description: Explicit marketing consent flag (1 = yes, 0 = no).
+        quality:
+          - type: sql
+            description: Binary flag strictly equal to 0 or 1.
+            query: "SELECT COUNT(*) FROM ml_churn_training WHERE has_marketing_consent NOT IN (0, 1)"
+            mustBe: 0
+
+      - name: tenure_days
+        logicalType: integer
+        physicalType: INTEGER
+        required: true
+        classification: internal
+        description: Customer tenure in days between signup_date and ref_date (strictly > 0).
+        quality:
+          - type: sql
+            description: Tenure in days must be strictly greater than 0.
+            query: "SELECT COUNT(*) FROM ml_churn_training WHERE tenure_days < 1"
+            mustBe: 0
+
+      - name: orders_count_before_ref
+        logicalType: integer
+        physicalType: INTEGER
+        required: true
+        classification: internal
+        description: Total count of valid orders (excluding cancelled and returned) before ref_date.
+        quality:
+          - type: sql
+            description: Order count before reference date cannot be negative.
+            query: "SELECT COUNT(*) FROM ml_churn_training WHERE orders_count_before_ref < 0"
+            mustBe: 0
+
+      - name: orders_last_12m
+        logicalType: integer
+        physicalType: INTEGER
+        required: true
+        classification: internal
+        description: Count of valid orders placed in the 365 days preceding ref_date.
+        quality:
+          - type: sql
+            description: Order count in the last 12 months cannot be negative.
+            query: "SELECT COUNT(*) FROM ml_churn_training WHERE orders_last_12m < 0"
+            mustBe: 0
+
+      - name: total_net_revenue_eur
+        logicalType: number
+        physicalType: DECIMAL(12,2)
+        required: true
+        classification: internal
+        description: Cumulative net revenue in EUR before ref_date (may be negative if refunds exceed gross orders).
+        quality:
+          - type: sql
+            description: Cumulative net revenue must be within valid refund bounds (>= -500 EUR).
+            query: "SELECT COUNT(*) FROM ml_churn_training WHERE total_net_revenue_eur < -500"
+            mustBe: 0
+
+      - name: avg_basket_eur
+        logicalType: number
+        physicalType: DECIMAL(12,2)
+        required: true
+        classification: internal
+        description: Average net order value in EUR before ref_date (0 if no prior orders; may be negative if refunds exceed gross orders).
+        quality:
+          - type: sql
+            description: Average basket value must be within valid refund bounds (>= -500 EUR).
+            query: "SELECT COUNT(*) FROM ml_churn_training WHERE avg_basket_eur < -500"
+            mustBe: 0
+
+      - name: recency_days
+        logicalType: integer
+        physicalType: INTEGER
+        required: true
+        classification: internal
+        description: Days elapsed since the last valid order (or signup_date if no prior orders).
+        quality:
+          - type: sql
+            description: Recency in days must be greater than or equal to 0.
+            query: "SELECT COUNT(*) FROM ml_churn_training WHERE recency_days < 0"
+            mustBe: 0
+
+      - name: is_churned
+        logicalType: integer
+        physicalType: INTEGER
+        required: false
+        classification: internal
+        description: >
+          Binary target label (1 = zero valid orders in the 365 days following ref_date,
+          0 = at least one valid order). NULL in scoring_set (ref_date = 2026-11-12).
+        quality:
+          - type: sql
+            description: Binary target label must be 0 or 1 when not NULL.
+            query: "SELECT COUNT(*) FROM ml_churn_training WHERE is_churned IS NOT NULL AND is_churned NOT IN (0, 1)"
+            mustBe: 0
+
+slaProperties:
+  - property: reproducibility
+    value: sha256-bit-for-bit
+    description: Rebuilding from data/raw with the shared HMAC key must match training_set_sha256 in data/manifests/training_set.json bit-for-bit.
+  - property: accessRetention
+    value: 90
+    unit: days
+    description: Data Science read grants automatically expire after 90 days (enforced via pytest tests/test_access.py).
+  - property: fairnessThreshold
+    value: 0.10
+    description: Maximum allowed True Positive Rate (TPR) disparity across protected groups (Decision D5).
+
+roles:
+  - role: role_data_science
+    access: read
+    description: Read-only access to gov.v_ds_churn_training (no direct PII or country_code) for a maximum of 90 days.
+  - role: role_data_custodian
+    access: write
+    description: Builds dbt models, generates pseudonymised exports, and signs the SHA-256 manifest.
+
+team:
+  - username: data-custodian
+    role: Data Custodian
+    description: ShopFast Governance & Data Engineering Team
