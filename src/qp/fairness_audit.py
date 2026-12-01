@@ -68,7 +68,7 @@ def build(customers_path: Path, training_path: Path, key: bytes) -> pd.DataFrame
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p = argparse.ArgumentParser(description="Build fairness audit file from customers.csv and training_set.csv")
     p.add_argument("--customers", type=Path, default=CUSTOMERS)
     p.add_argument("--training-set", type=Path, default=TRAINING_SET)
     p.add_argument("--output", type=Path, default=OUTPUT)
