@@ -2,13 +2,13 @@
 
 **Author:** Owner & Lead · **Date:** 1 December 2026 · **Version:** 1.1 · **Status:** submitted for the Owner's decision (see `approval_workflow.md`)
 
-> Analysis carried out by the project team from the EU AI Act (Regulation 2024/1689) and the GDPR. Thresholds and choices referred to as D1–D8 are recorded and justified in `decisions.md`.
+> Analysis carried out by the project team from the EU AI Act (Regulation 2024/1689) and the GDPR. Thresholds and choices referred to as D1–D7 are recorded and justified in `decisions.md`.
 
 ## 1. The system
 
-A logistic regression model estimates, for each ShopFast customer, the probability of not ordering again within 180 days after a cut-off date (D1). The score is used only to prioritise marketing retention actions. It is read by the Marketing team, who then decide: no decision is taken automatically on the basis of the score.
+A logistic regression model estimates, for each ShopFast customer, the probability of not ordering again within the 12 months after a cut-off date (D1: T = 12/11/2025). The score is used only to prioritise marketing retention actions. It is read by the Marketing team, who then decide: no decision is taken automatically on the basis of the score.
 
-**Known limit of the label.** The 180-day window is shorter than the 90th percentile of the gaps between two orders of the same customer (278 days in the ShopFast data). About 1 normal gap in 10 is therefore longer than the window: some customers who are still active will be labelled "churn" by mistake. We accept this trade-off (see D1) and state it in the model card. It lowers the precision of the score; it does not change its use, since a human reviews every action.
+**Known limits of the label.** The churn label is imbalanced (about 12.5% of customers are churned, about 127 examples) and rests on only about 10 months of history before the cut-off date. The score is therefore less precise than the figures of a balanced model suggest, and it is read as a ranking to prioritise actions, never as a certainty about one customer. These limits are stated in the model card (see D1). The 12-month window is longer than the 90th percentile of the gaps between two orders (278 days), so a normal pause is rarely mistaken for a departure.
 
 ## 2. Is it an AI system?
 
@@ -32,7 +32,7 @@ The Regulation distinguishes four levels. We go through them one by one:
 ## 4. GDPR obligations (the real constraints)
 
 - **Profiling.** The model evaluates customer behaviour from personal data: this is profiling (art. 4).
-- **Pseudonymised data = personal data.** Replacing the identifier by a code (HMAC, D8) reduces the risk but does not make the data anonymous (art. 4(5)). The GDPR applies to the training set and to the audit file.
+- **Pseudonymised data = personal data.** Replacing the identifier by a code (HMAC with a secret key) reduces the risk but does not make the data anonymous (art. 4(5)). The GDPR applies to the training set and to the audit file.
 - **Legal basis: legitimate interest** (art. 6(1)(f), D2). A three-step test must be documented: the interest pursued (retaining existing customers), necessity (the selected features are enough), and balancing against customers' rights (the reasonable expectations of a customer who buys regularly).
 - **Right to object** (art. 21). For marketing, this right is absolute: a customer who objects is excluded from the training set and from targeting.
 - **Article 22 not triggered.** It covers decisions based solely on automated processing that produce legal or similarly significant effects. Here a human decides the action and the effect is limited to a marketing message.
@@ -46,9 +46,9 @@ The Regulation distinguishes four levels. We go through them one by one:
 |---|---|---|
 | **Discrimination** (gap in targeting between age bands or between France and other countries) | Fairness audit on 4 age bands and FR / non-FR (D3). Owner thresholds: demographic parity ≤ 0.10, equalized odds ≤ 0.15 (D5). A failure blocks approval; a group under 30 people is flagged. | Quality & Privacy |
 | **Wrong data** (cents incident: amounts in cents instead of euros; also duplicated customers, invalid ages and dates, negative amounts, orders of unknown customers) | Quality rule on the average basket (R05, critical), cleaning rules in the build step, and a data contract that fixes the unit (euros, 2 decimals) | Steward (rule, contract) and Custodian (execution) |
-| **Label error** (180-day window shorter than the 90th percentile of gaps) | Limit stated in D1 and in the model card; human review of every action | Owner |
+| **Weak label** (imbalanced class: about 12.5% churned; short history before T) | Limits stated in D1 and in the model card; metrics reported per class, not accuracy alone; human review of every action | Owner |
 | **Drift of use** (reusing the score for another purpose) | Forbidden uses written in the model card, new approval at any change of purpose | Owner |
-| **Re-identification** | HMAC with a separate key (D8), no direct identifier, k-anonymity k ≥ 5 on the audit export by grouping then removing the remaining rows (D4) | Quality & Privacy |
+| **Re-identification** | HMAC with a separate secret key, no direct identifier, k-anonymity k ≥ 5 on the audit export by grouping then removing the remaining rows (D4) | Quality & Privacy |
 | **Data drift** | PSI per variable: warning from 0.10, block from 0.25 (D6) | Quality & Privacy |
 | **Non-reproducible dataset** | Dataset fingerprint, manifest, fixed seed, run log | Custodian |
 
@@ -58,5 +58,4 @@ The Regulation distinguishes four levels. We go through them one by one:
 - Setting an individualised price or discount with an unfavourable effect.
 - Any automatic decision without human validation.
 - Any use outside retention marketing, or combined with sensitive data.
-
 
