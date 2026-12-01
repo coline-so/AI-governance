@@ -1,0 +1,67 @@
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import duckdb
+import pandas as pd
+
+from src.qp.pseudonymise import get_key, pseudonymise
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+DBT_DIR = ROOT_DIR / "dbt"
+DB_PATH = ROOT_DIR / "data" / "processed" / "shopfast.duckdb"
+OUT_TRAIN = ROOT_DIR / "data" / "processed" / "training_set.csv"
+OUT_SCORING = ROOT_DIR / "data" / "processed" / "scoring_set.csv"
+
+
+def run_dbt_for_date(ref_date: str) -> pd.DataFrame:
+    cmd = ["dbt", "build", "--select", "ml_churn_training", "--vars", f'{{"ref_date": "{ref_date}"}}']
+    subprocess.run(cmd, cwd=DBT_DIR, check=True)
+    con = duckdb.connect(str(DB_PATH), read_only=True)
+    df = con.execute("SELECT * FROM main.ml_churn_training").df()
+    con.close()
+    return df
+
+
+def transform_and_pseudonymise(df: pd.DataFrame, key: bytes, is_training: bool) -> pd.DataFrame:
+    df = df.copy()
+
+    # 1. Remplacement de customer_id par pseudonymise() du Q&P
+    df["pseudo_id"] = df["customer_id"].apply(lambda cid: pseudonymise(cid, key))
+
+    # 2. Suppression stricte des identifiants directs
+    df = df.drop(columns=["customer_id"], errors="ignore")
+
+    # 3. Arrondi des montants en euros et tri déterministe par pseudo_id
+    for col in ["total_net_revenue_eur", "avg_basket_eur"]:
+        if col in df.columns:
+            df[col] = df[col].round(2)
+
+    if not is_training and "is_churned" in df.columns:
+        df = df.drop(columns=["is_churned"])
+
+    df = df.sort_values(by="pseudo_id").reset_index(drop=True)
+    cols = ["pseudo_id"] + [c for c in df.columns if c != "pseudo_id"]
+    return df[cols]
+
+
+def main() -> None:
+    key = get_key()
+
+    print("Exporting training set (ref_date = 2025-11-12)...")
+    df_train_raw = run_dbt_for_date("2025-11-12")
+    df_train = transform_and_pseudonymise(df_train_raw, key=key, is_training=True)
+    OUT_TRAIN.parent.mkdir(parents=True, exist_ok=True)
+    df_train.to_csv(OUT_TRAIN, index=False)
+    print(f"Saved {OUT_TRAIN} ({len(df_train)} rows)")
+
+    print("Exporting scoring set (ref_date = 2026-11-12)...")
+    df_score_raw = run_dbt_for_date("2026-11-12")
+    df_score = transform_and_pseudonymise(df_score_raw, key=key, is_training=False)
+    df_score.to_csv(OUT_SCORING, index=False)
+    print(f"Saved {OUT_SCORING} ({len(df_score)} rows)")
+
+
+if __name__ == "__main__":
+    main()

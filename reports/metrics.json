@@ -1,0 +1,9 @@
+{
+  "git_commit": "2fa80927112c4af1dccb16b2b61fa012d2336291",
+  "training_set_sha256": "e4418e6e142638b4485cfd3a18b2fa9c0721198e3c778752fb0a3180651e3b07",
+  "random_seed": 42,
+  "n_rows_total": 938,
+  "accuracy": 0.8777,
+  "f1_score": 0.0,
+  "roc_auc": 0.5368
+}

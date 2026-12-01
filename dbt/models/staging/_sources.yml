@@ -2,20 +2,9 @@ version: 2
 
 sources:
   - name: shopfast_raw
-    description: "Raw CSV files delivered by ShopFast's operational systems."
     meta:
       external_location: "read_csv('../data/raw/{name}.csv', header=true, all_varchar=true)"
     tables:
       - name: customers
-      - name: products
       - name: orders
-      - name: order_items
       - name: payments
-      - name: support_tickets
-
-  - name: shopfast_processed
-    description: "Cleaned CSV files produced in CTP 2."
-    meta:
-      external_location: "read_csv('../data/processed/{name}.csv', header=true, all_varchar=true)"
-    tables:
-      - name: customers_clean
