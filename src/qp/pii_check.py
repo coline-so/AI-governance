@@ -11,7 +11,7 @@ DEFAULT_FILES = [Path("data/processed/training_set.csv"), Path("data/processed/s
 
 FORBIDDEN_COLUMNS = {
     "customer_id", "first_name", "last_name", "email", "phone", "address",
-    "postal_code", "city", "birth_date", "country", "age", "age_band", "iban",
+    "postal_code", "city", "birth_date", "country", "country_code", "age", "age_band", "iban",
 }
 PATTERNS = {
     "email": re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"),
