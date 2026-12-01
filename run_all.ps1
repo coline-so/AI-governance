@@ -35,9 +35,20 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Write-Host "8. Audit Fairness & Drift..." -ForegroundColor Cyan
 python -m src.qp.fairness_audit
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 python -m src.qp.fairness_check
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$fairnessExit = $LASTEXITCODE
+
 python -m src.qp.drift_check
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$driftExit = $LASTEXITCODE
+
+if ($fairnessExit -ne 0) {
+    Write-Host "ALERTE D5 : Écart d'équité détecté (voir reports/fairness_report.json)." -ForegroundColor Yellow
+    exit $fairnessExit
+}
+if ($driftExit -ne 0) {
+    Write-Host "ALERTE DRIFT : Dérive détectée (voir reports/drift_report.json)." -ForegroundColor Yellow
+    exit $driftExit
+}
 
 Write-Host "Pipeline complet terminé avec succès !" -ForegroundColor Green
