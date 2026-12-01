@@ -11,7 +11,7 @@ TRAINING_SET = Path("data/processed/training_set.csv")
 SCORING_SET = Path("data/processed/scoring_set.csv")
 REPORT = Path("reports/drift_report.json")
 
-NOT_FEATURES = {"pseudo_id", "churned"}
+NOT_FEATURES = {"pseudo_id", "churned", "is_churned"}
 WARN, ALERT = 0.10, 0.25
 N_BINS = 10
 EPS = 1e-4
@@ -21,7 +21,6 @@ ACTIONS = {
     "ALERT": "revalidate: retrain, re-run fairness + drift, re-sign approvals",
 }
 
-#Population Stability Index
 def psi(expected: np.ndarray, actual: np.ndarray) -> float:
     e = np.clip(expected, EPS, None)
     a = np.clip(actual, EPS, None)
