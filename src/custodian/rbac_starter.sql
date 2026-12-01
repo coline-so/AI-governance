@@ -1,28 +1,19 @@
--- Contrôle d'accès RBAC & expiration à 90 jours pour le rôle data_science
-CREATE SCHEMA IF NOT EXISTS governance;
+CREATE SCHEMA IF NOT EXISTS gov;
 
-CREATE OR REPLACE TABLE governance.access_grants (
-    role_name VARCHAR PRIMARY KEY,
-    granted_at TIMESTAMP NOT NULL,
-    expires_at TIMESTAMP NOT NULL,
-    purpose VARCHAR NOT NULL
+CREATE OR REPLACE TABLE gov.access_grants (
+    role_name VARCHAR,
+    dataset_name VARCHAR,
+    granted_at DATE,
+    expires_at DATE
 );
 
-INSERT INTO governance.access_grants (role_name, granted_at, expires_at, purpose)
-VALUES (
-    'data_science',
-    CURRENT_TIMESTAMP,
-    CURRENT_TIMESTAMP + INTERVAL '90 days',
-    'Entraînement et évaluation du modèle de prédiction du churn (DATA-482)'
-);
+INSERT INTO gov.access_grants VALUES
+    ('role_data_science', 'v_ds_churn_training', CURRENT_DATE, CURRENT_DATE + INTERVAL '90 days'),
+    ('role_ml_ops', 'v_ds_churn_scoring', CURRENT_DATE, CURRENT_DATE + INTERVAL '90 days');
 
-CREATE OR REPLACE TABLE governance.ds_churn_training AS
-SELECT * FROM read_csv_auto('data/processed/training_set.csv');
-
-CREATE OR REPLACE VIEW governance.v_ds_churn_training AS
+CREATE OR REPLACE VIEW gov.v_ds_churn_training AS
 SELECT
     t.pseudo_id,
-    t.country_code,
     t.loyalty_tier,
     t.has_marketing_consent,
     t.tenure_days,
@@ -32,7 +23,11 @@ SELECT
     t.avg_basket_eur,
     t.recency_days,
     t.is_churned
-FROM governance.ds_churn_training t
-INNER JOIN governance.access_grants g
-    ON g.role_name = 'data_science'
-   AND CURRENT_TIMESTAMP <= g.expires_at;
+FROM read_csv_auto('data/processed/training_set.csv') t
+WHERE EXISTS (
+    SELECT 1
+    FROM gov.access_grants g
+    WHERE g.role_name = 'role_data_science'
+      AND g.dataset_name = 'v_ds_churn_training'
+      AND CURRENT_DATE <= g.expires_at
+);

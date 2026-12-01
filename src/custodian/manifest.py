@@ -41,6 +41,10 @@ def build_manifest() -> dict:
         "raw_data_sha256": sha256_directory(RAW_DIR),
         "dbt_code_sha256": sha256_directory(DBT_MODELS_DIR),
         "training_set_sha256": sha256_file(TRAINING_CSV),
+        "python_code_sha256": {
+        "src/custodian/export_training_set.py": sha256_file(ROOT_DIR / "src" / "custodian" / "export_training_set.py"),
+        "src/qp/pseudonymise.py": sha256_file(ROOT_DIR / "src" / "qp" / "pseudonymise.py"),
+},
     }
 
 
@@ -51,6 +55,7 @@ def main() -> None:
         json.dump(manifest, f, indent=2)
     print(f"Manifest written to {MANIFEST_PATH}")
     print(f"training_set_sha256 = {manifest['training_set_sha256']}")
+
 
 
 if __name__ == "__main__":

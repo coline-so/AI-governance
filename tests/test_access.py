@@ -16,6 +16,7 @@ FORBIDDEN_PII_COLUMNS = {
     "phone",
     "postal_code",
     "birth_date",
+    "country_code",
 }
 
 
@@ -34,25 +35,27 @@ def con():
 
 
 def test_data_science_view_active_access(con):
-    rows = con.execute("SELECT COUNT(*) FROM governance.v_ds_churn_training").fetchone()[0]
-    assert rows > 0, "La vue v_ds_churn_training devrait retourner des données tant que l'accès est valide."
+    rows = con.execute("SELECT * FROM gov.v_ds_churn_training").fetchall()
+    assert len(rows) > 0, "Expected active access within 90-day window"
 
 
 def test_no_direct_pii_exposed_in_view(con):
-    cols_info = con.execute("DESCRIBE governance.v_ds_churn_training").fetchall()
-    exposed_cols = {row[0] for row in cols_info}
-
-    leaked = FORBIDDEN_PII_COLUMNS.intersection(exposed_cols)
-    assert not leaked, f"Colonnes PII interdites exposées dans la vue : {leaked}"
-    assert "pseudo_id" in exposed_cols
+    cols = {
+        row[0].lower()
+        for row in con.execute("DESCRIBE gov.v_ds_churn_training").fetchall()
+    }
+    leaked = FORBIDDEN_PII_COLUMNS & cols
+    assert not leaked, f"Forbidden PII/sensitive columns exposed: {leaked}"
+    assert "pseudo_id" in cols
 
 
 def test_data_science_access_expires_after_90_days(con):
-    con.execute("""
-        UPDATE governance.access_grants
-        SET granted_at = CURRENT_TIMESTAMP - INTERVAL '91 days',
-            expires_at = CURRENT_TIMESTAMP - INTERVAL '1 day'
-        WHERE role_name = 'data_science'
-    """)
-    rows_after_expiry = con.execute("SELECT COUNT(*) FROM governance.v_ds_churn_training").fetchone()[0]
-    assert rows_after_expiry == 0, "L'accès expiré (> 90 jours) aurait dû bloquer l'accès aux données."
+    con.execute(
+        """
+        UPDATE gov.access_grants
+        SET expires_at = CURRENT_DATE - INTERVAL '1 day'
+        WHERE role_name = 'role_data_science'
+        """
+    )
+    rows = con.execute("SELECT * FROM gov.v_ds_churn_training").fetchall()
+    assert len(rows) == 0, "Expected 0 rows once the 90-day grant has expired"

@@ -1,9 +1,10 @@
 {
-  "git_commit": "09356a067c2b145c7b631afa909922125dae080a",
-  "training_set_sha256": "aa478d5c427c7cd527b5032007fb7591fa808e320edfc7e6793b1e1b6090f876",
+  "git_commit": "750a2dac05f76aff776f6cfae7b5b5be6a1c15ad",
+  "training_set_sha256": "93a2c101b8d7d3f18a6cdd02c8f89fca275429fe809503d69889fe45dfb9fb7c",
   "random_seed": 42,
-  "n_rows_total": 938,
-  "accuracy": 0.8777,
-  "f1_score": 0.0,
-  "roc_auc": 0.5368
+  "n_rows_total": 1132,
+  "n_predicted_churn": 529,
+  "accuracy": 0.5133,
+  "f1_score": 0.1933,
+  "roc_auc": 0.4629
 }
