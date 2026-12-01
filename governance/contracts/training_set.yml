@@ -1,0 +1,124 @@
+# Data contract — churn training set
+#
+# Status: DRAFT. This is the contract between the Steward (this file, the
+# schema the Owner/DPO can audit) and the Custodian (Thierry — the pipeline
+# that must produce exactly this). The exact column list below is a proposal
+# built from the existing marts (dim_customers, fct_orders) and the decisions
+# in governance/decisions.md (D1, D3, D8); it becomes binding only once
+# Thierry confirms he can build it as described. Any later change to a name,
+# a type or a removal is a breaking change (see approval_workflow.md §5).
+
+apiVersion: v1
+kind: DataContract
+id: shopfast.ml.training_set
+info:
+  title: "ShopFast churn model — training set"
+  version: "0.1.0-draft"
+  owner: "Coline (Owner & Lead)"
+  steward: "Wassim (Steward)"
+  custodian: "Thierry (Custodian)"
+  description: >
+    One row per customer account in scope for the churn model (see
+    docs/datasheet.md, section "Composition"). Produced by the pipeline
+    described in docs/architecture.png, stage 4 (Store). Delivered as
+    data/processed/training_set.csv.
+
+servers:
+  - type: local
+    path: data/processed/training_set.csv
+    format: csv
+
+schema:
+  - table: training_set
+    description: "One row per in-scope customer account, as of the frozen reference date 2026-11-12 (decisions.md D1)."
+    columns:
+      - name: pseudo_id
+        type: string
+        classification: pseudonymised identifier
+        description: >
+          HMAC-SHA256 pseudonym of the raw customer_id, truncated to 16 hex
+          characters (src/qp/pseudonymise.py, decisions.md D8). Join key with
+          data/restricted/fairness_audit.csv. Still personal data: the key
+          makes re-identification possible, so this column stays inside the
+          project's access controls (governance/access/).
+        constraints: [not_null, unique, "length = 16", "matches ^[0-9a-f]{16}$"]
+
+      - name: lifetime_orders_before_cutoff
+        type: integer
+        classification: behaviour
+        description: "Count of non-cancelled orders with order_date on or before the cutoff."
+        constraints: [not_null, "between 0 and 10000"]
+
+      - name: lifetime_net_revenue_eur_before_cutoff
+        type: float
+        classification: behaviour
+        description: "Sum of net_revenue_eur (fct_orders) for orders on or before the cutoff."
+        constraints: [not_null, "between 0 and 1000000"]
+
+      - name: days_since_signup_at_cutoff
+        type: integer
+        classification: behaviour
+        description: "Cutoff date minus dim_customers.signup_date, in days."
+        constraints: [not_null, "between 0 and 36500"]
+
+      - name: days_since_last_order_at_cutoff
+        type: integer
+        classification: behaviour
+        description: >
+          Cutoff date minus the last non-cancelled order date on or before
+          the cutoff. By construction, every row is an "active customer"
+          (dbt/models/glossary.md), so this stays within one year.
+        constraints: [not_null, "between 0 and 365"]
+
+      - name: loyalty_tier
+        type: string
+        classification: behaviour
+        description: "Commercial segment assigned by ShopFast (dim_customers.loyalty_tier). Not a protected attribute, but combined with age_band/country in the audit file for k-anonymity (D4)."
+        constraints: [not_null, "in [bronze, silver, gold, platinum]"]
+
+      - name: primary_channel
+        type: string
+        classification: behaviour
+        description: "Most-used sales channel before the cutoff (fct_orders.channel)."
+        constraints: [not_null, "in [web, mobile_app, marketplace]"]
+
+      - name: has_marketing_consent
+        type: boolean
+        classification: behaviour
+        description: "dim_customers.has_marketing_consent. Customers who objected (D2, GDPR art. 21) are excluded from the whole table, not just flagged here."
+        constraints: [not_null]
+
+      - name: churned
+        type: boolean
+        classification: label
+        description: "1 if no non-cancelled order in the 180 days after the cutoff, else 0 (decisions.md D1)."
+        constraints: [not_null]
+
+# Columns that must NEVER appear in this table, at any stage of the pipeline,
+# under any name (see docs/datasheet.md, "Données personnelles" and
+# ai_act_risk_memo.md §4 minimisation):
+forbidden_columns:
+  - first_name
+  - last_name
+  - email
+  - phone
+  - postal_code
+  - city
+  - birth_date
+  - country_code         # audit-only, kept solely in data/restricted/fairness_audit.csv
+  - customer_id          # raw identifier — only pseudo_id is allowed downstream of src/qp/pseudonymise.py
+
+quality:
+  - description: "No direct identifier present (name, email, phone, address, birth date, raw customer_id)."
+    enforced_by: tests/test_privacy.py
+  - description: "Dataset is reproducible: rebuilding from the same commit gives the same SHA-256 fingerprint."
+    enforced_by: tests/test_reproducibility.py
+  - description: "Average basket / net revenue stays in a plausible EUR range (blocks the cents incident)."
+    enforced_by: src/qp/gx_suite.py
+
+change_policy: >
+  A rename, removal or unit/type change on any column above is a breaking
+  change: open a PR, run `datacontract breaking` in CI, and resume the
+  approval workflow at step 1 (approval_workflow.md §5, "Variable added or
+  removed"). Additive, non-breaking columns still need the Steward's sign-off
+  to update the datasheet, model card and dbt schema.yml tags together.
