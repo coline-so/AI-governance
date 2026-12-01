@@ -75,3 +75,4 @@ cross join params p
 left join future_activity fa
     on f.customer_id = fa.customer_id
 where f.orders_last_12m >= 1
+order by f.customer_id
