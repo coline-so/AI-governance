@@ -1,6 +1,6 @@
 # Approval workflow 
 
-This document says who signs, in what order, what blocks automatically, who is accountable for each task, and how a rule is changed. Everything is written in the repo. The values of the thresholds are justified in `decisions.md` (D1–D8).
+This document says who signs, in what order, what blocks automatically, who is accountable for each task, and how a rule is changed. Everything is written in the repo. The values of the thresholds are justified in `decisions.md` (D1–D7).
 
 ## 1. Who signs, in what order
 
