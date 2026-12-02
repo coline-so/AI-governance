@@ -16,11 +16,9 @@ SELECT
     t.pseudo_id,
     t.loyalty_tier,
     t.has_marketing_consent,
-    t.tenure_days,
-    t.orders_count_before_ref,
     t.orders_last_12m,
-    t.total_net_revenue_eur,
-    t.avg_basket_eur,
+    t.net_revenue_last_12m_eur,
+    t.avg_basket_last_12m_eur,
     t.recency_days,
     t.is_churned
 FROM read_csv_auto('data/processed/training_set.csv') t

@@ -44,8 +44,6 @@ def transform_and_pseudonymise(df: pd.DataFrame, key: bytes, is_training: bool) 
     # 3. Typage explicite pour garantir une sérialisation CSV 100 % déterministe
     int_cols = [
         "has_marketing_consent",
-        "tenure_days",
-        "orders_count_before_ref",
         "orders_last_12m",
         "recency_days",
     ]
@@ -56,7 +54,7 @@ def transform_and_pseudonymise(df: pd.DataFrame, key: bytes, is_training: bool) 
     if is_training and "is_churned" in df.columns:
         df["is_churned"] = df["is_churned"].astype(int)
 
-    for col in ["total_net_revenue_eur", "avg_basket_eur"]:
+    for col in ["net_revenue_last_12m_eur", "avg_basket_last_12m_eur"]:
         if col in df.columns:
             df[col] = df[col].astype(float).round(2)
 

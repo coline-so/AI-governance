@@ -2,7 +2,7 @@ apiVersion: v3.0.2
 kind: DataContract
 id: shopfast-churn-training-contract
 name: ShopFast Churn Training & Scoring Dataset Contract
-version: 1.0.0
+version: 1.1.0
 status: active
 domain: customer-analytics
 dataProduct: shopfast-churn-prediction
@@ -11,17 +11,16 @@ tenant: ShopFast
 description:
   purpose: >
     Governed data contract (ODCS v3.0.2) defining deterministic generation,
-    HMAC-SHA256 pseudonymisation, and quality rules for the ShopFast customer
-    churn training and scoring datasets (GDPR / CTP4 compliance).
+    HMAC-SHA256 pseudonymisation, and quality rules for the ShopFast active
+    customer churn training and scoring datasets (Decisions D1-D8).
   usage: >
     Out-of-fold training and evaluation of the customer churn prediction model.
     Data Science read access is restricted to a 90-day window via the governed
     view gov.v_ds_churn_training.
   limitations: >
-    Direct identifiers (customer_id, email, first_name, last_name, phone,
-    postal_code, birth_date) and geographic attributes (country, country_code -
-    Decision D3) are strictly prohibited. Committing pseudonymised CSV exports
-    to Git is forbidden.
+    Only active customers (orders_last_12m >= 1 before ref_date, excluding
+    cancelled orders per D1) are included. Direct identifiers and geographic
+    attributes (country, country_code - Decision D3) are strictly prohibited.
 
 servers:
   - server: local-duckdb-csv
@@ -33,7 +32,7 @@ servers:
 schema:
   - name: ml_churn_training
     physicalName: data/processed/training_set.csv
-    description: Pseudonymised customer feature table for training (ref_date = 2025-11-12) and scoring (ref_date = 2026-11-12).
+    description: Pseudonymised active customer feature table for training (ref_date = 2025-11-12) and scoring (ref_date = 2026-11-12).
     properties:
       - name: pseudo_id
         logicalType: string
@@ -42,7 +41,7 @@ schema:
         unique: true
         primaryKey: true
         classification: pseudonymised
-        description: Customer identifier pseudonymised using HMAC-SHA256 truncated to 16 lowercase hex characters.
+        description: Customer identifier pseudonymised using HMAC-SHA256 truncated to 16 lowercase hex characters (Decision D8).
         quality:
           - type: sql
             description: Must match exactly 16 lowercase hexadecimal characters.
@@ -73,64 +72,40 @@ schema:
             query: "SELECT COUNT(*) FROM ml_churn_training WHERE has_marketing_consent NOT IN (0, 1)"
             mustBe: 0
 
-      - name: tenure_days
-        logicalType: integer
-        physicalType: INTEGER
-        required: true
-        classification: internal
-        description: Customer tenure in days between signup_date and ref_date (strictly > 0).
-        quality:
-          - type: sql
-            description: Tenure in days must be strictly greater than 0.
-            query: "SELECT COUNT(*) FROM ml_churn_training WHERE tenure_days < 1"
-            mustBe: 0
-
-      - name: orders_count_before_ref
-        logicalType: integer
-        physicalType: INTEGER
-        required: true
-        classification: internal
-        description: Total count of valid orders (excluding cancelled and returned) before ref_date.
-        quality:
-          - type: sql
-            description: Order count before reference date cannot be negative.
-            query: "SELECT COUNT(*) FROM ml_churn_training WHERE orders_count_before_ref < 0"
-            mustBe: 0
-
       - name: orders_last_12m
         logicalType: integer
         physicalType: INTEGER
         required: true
         classification: internal
-        description: Count of valid orders placed in the 365 days preceding ref_date.
+        description: Count of non-cancelled orders placed in the 365 days preceding ref_date (strictly >= 1 per active customer rule D1).
         quality:
           - type: sql
-            description: Order count in the last 12 months cannot be negative.
-            query: "SELECT COUNT(*) FROM ml_churn_training WHERE orders_last_12m < 0"
+            description: Active customer eligibility requires at least 1 non-cancelled order in the last 12 months (Decision D1).
+            query: "SELECT COUNT(*) FROM ml_churn_training WHERE orders_last_12m < 1"
             mustBe: 0
 
-      - name: total_net_revenue_eur
+      - name: net_revenue_last_12m_eur
         logicalType: number
         physicalType: DECIMAL(12,2)
         required: true
         classification: internal
-        description: Cumulative net revenue in EUR before ref_date (may be negative if refunds exceed gross orders).
+        description: Rolling 12-month net revenue in EUR before ref_date (may be negative if refunds exceed gross orders).
         quality:
           - type: sql
-            description: Cumulative net revenue must be within valid refund bounds (>= -500 EUR).
-            query: "SELECT COUNT(*) FROM ml_churn_training WHERE total_net_revenue_eur < -500"
+            description: Rolling 12-month net revenue must be within valid refund bounds (>= -500 EUR).
+            query: "SELECT COUNT(*) FROM ml_churn_training WHERE net_revenue_last_12m_eur < -500"
             mustBe: 0
 
-      - name: avg_basket_eur
+      - name: avg_basket_last_12m_eur
         logicalType: number
         physicalType: DECIMAL(12,2)
         required: true
         classification: internal
-        description: Average net order value in EUR before ref_date (0 if no prior orders; may be negative if refunds exceed gross orders).
+        description: Rolling 12-month average net order value in EUR before ref_date.
         quality:
           - type: sql
-            description: Average basket value must be within valid refund bounds (>= -500 EUR).
-            query: "SELECT COUNT(*) FROM ml_churn_training WHERE avg_basket_eur < -500"
+            description: Rolling 12-month average basket value must be within valid refund bounds (>= -500 EUR).
+            query: "SELECT COUNT(*) FROM ml_churn_training WHERE avg_basket_last_12m_eur < -500"
             mustBe: 0
 
       - name: recency_days
@@ -138,11 +113,11 @@ schema:
         physicalType: INTEGER
         required: true
         classification: internal
-        description: Days elapsed since the last valid order (or signup_date if no prior orders).
+        description: Days elapsed since the last non-cancelled order before ref_date (0 to 365 for active customers).
         quality:
           - type: sql
-            description: Recency in days must be greater than or equal to 0.
-            query: "SELECT COUNT(*) FROM ml_churn_training WHERE recency_days < 0"
+            description: Recency in days must be between 0 and 365 for active customers.
+            query: "SELECT COUNT(*) FROM ml_churn_training WHERE recency_days < 0 OR recency_days > 365"
             mustBe: 0
 
       - name: is_churned
@@ -151,8 +126,8 @@ schema:
         required: false
         classification: internal
         description: >
-          Binary target label (1 = zero valid orders in the 365 days following ref_date,
-          0 = at least one valid order). NULL in scoring_set (ref_date = 2026-11-12).
+          Binary target label (1 = zero non-cancelled orders in the 365 days following ref_date,
+          0 = at least one non-cancelled order per Decision D1). NULL in scoring_set.
         quality:
           - type: sql
             description: Binary target label must be 0 or 1 when not NULL.
@@ -168,8 +143,11 @@ slaProperties:
     unit: days
     description: Data Science read grants automatically expire after 90 days (enforced via pytest tests/test_access.py).
   - property: fairnessThreshold
-    value: 0.10
-    description: Maximum allowed True Positive Rate (TPR) disparity across protected groups (Decision D5).
+    value: 0.15
+    description: Maximum allowed Equalized Odds disparity is 0.15 and Demographic Parity is 0.10 (Decision D5).
+  - property: driftThreshold
+    value: 0.25
+    description: PSI warning at 0.10 and blocking alert at 0.25 (Decision D6).
 
 roles:
   - role: role_data_science
