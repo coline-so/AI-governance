@@ -20,7 +20,7 @@ past_orders as (
     from {{ ref('fct_orders') }} o
     cross join params p
     where o.order_date < p.ref_dt
-      and o.status not in ('cancelled', 'returned')
+      and o.status != 'cancelled'
 ),
 past_features as (
     select
@@ -28,10 +28,9 @@ past_features as (
         ec.loyalty_tier,
         ec.has_marketing_consent,
         ec.signup_date,
-        count(po.order_id) as orders_count_before_ref,
         count(case when po.order_date >= (p.ref_dt - interval '365 days') then po.order_id end) as orders_last_12m,
-        coalesce(sum(po.net_revenue_eur), 0) as total_net_revenue_eur,
-        coalesce(round(avg(po.net_revenue_eur), 2), 0) as avg_basket_eur,
+        coalesce(sum(case when po.order_date >= (p.ref_dt - interval '365 days') then po.net_revenue_eur else 0 end), 0) as net_revenue_last_12m_eur,
+        coalesce(round(avg(case when po.order_date >= (p.ref_dt - interval '365 days') then po.net_revenue_eur end), 2), 0) as avg_basket_last_12m_eur,
         coalesce(max(po.order_date), ec.signup_date) as last_order_before_ref
     from eligible_customers ec
     cross join params p
@@ -52,18 +51,16 @@ future_activity as (
     cross join params p
     where o.order_date >= p.ref_dt
       and o.order_date < (p.ref_dt + interval '365 days')
-      and o.status not in ('cancelled', 'returned')
+      and o.status != 'cancelled'
     group by o.customer_id
 )
 select
     f.customer_id,
     f.loyalty_tier,
     cast(f.has_marketing_consent as integer) as has_marketing_consent,
-    datediff('day', f.signup_date, p.ref_dt) as tenure_days,
-    f.orders_count_before_ref,
     f.orders_last_12m,
-    round(f.total_net_revenue_eur, 2) as total_net_revenue_eur,
-    f.avg_basket_eur,
+    round(f.net_revenue_last_12m_eur, 2) as net_revenue_last_12m_eur,
+    f.avg_basket_last_12m_eur,
     datediff('day', f.last_order_before_ref, p.ref_dt) as recency_days,
     case
         when p.ref_dt >= date '2026-11-12' then null
@@ -74,4 +71,5 @@ from past_features f
 cross join params p
 left join future_activity fa
     on f.customer_id = fa.customer_id
+where f.orders_last_12m >= 1
 order by f.customer_id

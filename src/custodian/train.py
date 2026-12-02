@@ -48,11 +48,9 @@ def main() -> None:
     cat_cols = ["loyalty_tier"]
     num_cols = [
         "has_marketing_consent",
-        "tenure_days",
-        "orders_count_before_ref",
         "orders_last_12m",
-        "total_net_revenue_eur",
-        "avg_basket_eur",
+        "net_revenue_last_12m_eur",
+        "avg_basket_last_12m_eur",
         "recency_days",
     ]
 
