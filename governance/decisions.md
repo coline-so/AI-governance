@@ -32,7 +32,7 @@ The detailed justifications follow. Each one states what we decide, why, what we
 **What the data says**
 - Orders run from 01/01/2025 to 12/11/2026.
 - Gap between two orders of the same customer: median 89 days, 75th percentile 169 days, **90th percentile 278 days**, 95th percentile 351 days.
-- With T = 12/11/2025 and a 12-month window: about 1,018 labelled customers (dbt pipeline), of which 12.5% are churned (about 127 customers).
+- With T = 12/11/2025 and a 12-month window: **938** active customers in the built training set (at least one non-cancelled order in the 12 months before T), of which 12.3% are churned (**115** customers). The earlier estimate was about 1,018 and 127.
 - For comparison, a 180-day window (T = 16/05/2026) would give 1,100 customers and 36% churn, but 180 days is below the 90th percentile of the gaps.
 
 **Ruled out.**
@@ -40,7 +40,7 @@ The detailed justifications follow. Each one states what we decide, why, what we
 - 180 days: a more balanced class (36% churn) and more recent history, but a window shorter than the 90th percentile and a definition that would contradict the glossary and the dbt pipeline.
 
 **Accepted limit.**
-- The class is imbalanced: only about 12.5% of customers are churned (about 127 examples). The model has fewer positive examples to learn from, and its metrics must be read with this in mind (accuracy alone is misleading).
+- The class is imbalanced: only 12.3% of customers are churned (115 examples). The model has fewer positive examples to learn from, and its metrics must be read with this in mind (accuracy alone is misleading).
 - Only about 10 months of order history exist before T (from 01/01/2025), so the features describe a short past.
 - The label is known only one year after T: the model predicts a departure that would be visible late. It is trained on a past period and then applied to the present, so drift (D6) must be watched.
 
@@ -123,7 +123,7 @@ The detailed justifications follow. Each one states what we decide, why, what we
 - Equalized odds is noisier than parity: it depends on the small number of true churners in each group. We therefore accept a wider threshold (0.15).
 - The threshold must be achievable without hiding a real problem: since a failure blocks approval, a threshold that is too strict would produce failures that are only noise.
 
-**What the data says.** On the whole training set (about 1,018 customers, about 127 churners), with the groupings from D3: 18–29: 201 customers, 26 churners; 30–44: 250 and 32; 45–59: 239 and 28; 60 and over: 281 and 33; unknown age (excluded): 46; France: 588 and 74; outside France: 400 and 49. Every compared group has at least 26 true churners, above the minimum of 10. On the test set alone (about 254 customers), there would be only about 27 true churners, i.e. 5 to 7 per age band: every age band would be "insufficient" and the fairness result on age would be unknown, although the model card must state fairness results. This is why the gaps are computed out-of-fold on the whole set. With 10-year bands, the 10–19 and 80–89 bands (3 and 0 churners) would still be insufficient and the other bands would rest on 14 to 23 churners (see D3). Even with about 30 churners per group, the equalized-odds gaps remain noisy: they are read as an alert, not as a precise measure, and the model card states the number of churners per group.
+**What the data says.** On the built training set (938 customers, 115 churners; 931 after k-anonymity), with the groupings from D3: 18–29: 186 customers, 24 churners; 30–44: 221 and 28; 45–59: 225 and 26; 60 and over: 263 and 31; age generalised by k-anonymity (excluded): 36; France: 529 and 65; outside France: 366 and 44. Every compared group has at least 24 true churners, above the minimum of 10. On a 20% test set alone (about 188 customers), there would be only about 23 true churners, i.e. 5 to 6 per age band: every age band would be "insufficient" and the fairness result on age would be unknown, although the model card must state fairness results. This is why the gaps are computed out-of-fold on the whole set. With 10-year bands, the 10–19 and 80–89 bands (3 and 0 churners) would still be insufficient and the other bands would rest on 14 to 23 churners (see D3). Even with about 30 churners per group, the equalized-odds gaps remain noisy: they are read as an alert, not as a precise measure, and the model card states the number of churners per group.
 
 **Ruled out.**
 - 0.05: too strict with groups of about 30 churners, it would fail on simple random fluctuation.
@@ -177,4 +177,5 @@ The detailed justifications follow. Each one states what we decide, why, what we
 |---|---|---|---|---|---|
 | 01/12/2026 | D1 to D8 | — | Initial values | Creation of the register | Owner |
 | 01/12/2026 | D1 | 180 days, T = 16/05/2026 | 12 months, T = 12/11/2025 | Align with the glossary (`churned_customer`) and the dbt `ref_date`; 180 days is below the 90th percentile of the gaps (278 days) | Owner |
+| 02/12/2026 | D1, D5 (figures only) | about 1,018 customers, 127 churners | 938 customers, 115 churners | Figures replaced by the actual build once the active-customer filter was enforced (Custodian). Decision values unchanged. The figures in D3 and D4 are the pre-build estimates that supported those decisions and are kept as such | Steward, pending Owner review |
 | 01/12/2026 | D8 | Public demo key in the repo | Secret key in `.env`, never in Git | The key must stay apart from the data (art. 4(5)) | Owner |

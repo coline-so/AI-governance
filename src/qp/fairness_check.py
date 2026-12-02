@@ -10,15 +10,19 @@ from fairlearn.metrics import (
     MetricFrame, count, false_positive_rate, selection_rate, true_positive_rate,
 )
 
+from src.config import (
+    DEMOGRAPHIC_PARITY_MAX_GAP, EQUALIZED_ODDS_MAX_GAP, FAIRNESS_MIN_GROUP_SIZE, FAIRNESS_MIN_POSITIVES,
+)
+
 PREDICTIONS = Path("reports/predictions.csv")
 AUDIT = Path("data/restricted/fairness_audit.csv")
 REPORT = Path("reports/fairness_report.json")
 
 ATTRIBUTES = ["age_band", "country"]
-EO_THRESHOLD = 0.15
-PARITY_THRESHOLD = 0.10
-MIN_GROUP = 30
-MIN_POSITIVES = 10
+EO_THRESHOLD = EQUALIZED_ODDS_MAX_GAP
+PARITY_THRESHOLD = DEMOGRAPHIC_PARITY_MAX_GAP
+MIN_GROUP = FAIRNESS_MIN_GROUP_SIZE
+MIN_POSITIVES = FAIRNESS_MIN_POSITIVES
 NOT_EVALUATED = {"unknown", "all"}
 
 Y_TRUE = ["y_true", "is_churned", "churned"]

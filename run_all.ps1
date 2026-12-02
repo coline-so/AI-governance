@@ -1,54 +1,42 @@
+﻿param(
+    # Fail the run (exit 1) when the governance verdict is NO-GO. Use for a release job.
+    [switch]$Strict
+)
 $ErrorActionPreference = "Stop"
 
-Write-Host "1. Build dbt..." -ForegroundColor Cyan
-Push-Location dbt
-dbt build
-if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }
-Pop-Location
+function Invoke-Step([string]$title, [scriptblock]$cmd) {
+    Write-Host "`n== $title" -ForegroundColor Cyan
+    & $cmd
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "ÉCHEC : $title (code $LASTEXITCODE). Pipeline arrêté." -ForegroundColor Red
+        exit $LASTEXITCODE
+    }
+}
 
-Write-Host "2. Export des datasets pseudonymisés..." -ForegroundColor Cyan
-python -m src.custodian.export_training_set
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# --- Contrôles techniques : chacun doit passer, sinon le pipeline s'arrête ---
+Invoke-Step "1. Build dbt + tests de schéma" { Push-Location dbt; try { dbt build } finally { Pop-Location } }
+Invoke-Step "2. Contrôle de gouvernance dbt (description + owner)" { Push-Location dbt; try { python check_governance.py } finally { Pop-Location } }
+Invoke-Step "3. Export pseudonymisé + vérification SHA-256 du manifest" { python -m src.custodian.verify_rebuild }
+Invoke-Step "4. Tests unitaires (RBAC 90 jours, PII, k-anonymat, équité, drift, RACI)" { python -m pytest tests -q }
+Invoke-Step "5a. Contrat ODCS v3.0.2 : lint" { datacontract lint governance/churn_contract.yaml }
+Invoke-Step "5b. Contrat ODCS v3.0.2 : test sur les données" { datacontract test governance/churn_contract.yaml }
+Invoke-Step "6. PII gate" { python -m src.qp.pii_check }
+Invoke-Step "7. Entraînement reproductible" { python -m src.custodian.train }
+Invoke-Step "8. Audit d'équité (k-anonymat k >= 5)" { python -m src.qp.fairness_audit }
+Invoke-Step "9. RACI (un seul A par tâche)" { python governance/check_raci.py }
 
-Write-Host "3. Vérification de la reconstruction (SHA-256)..." -ForegroundColor Cyan
-python -m src.custodian.verify_rebuild
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-Write-Host "4. Tests d'accès RBAC (90 jours)..." -ForegroundColor Cyan
-pytest tests/test_access.py -v
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-Write-Host "5. Validation du contrat de données ODCS (v3.0.2)..." -ForegroundColor Cyan
-datacontract lint governance\churn_contract.yaml
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-datacontract test governance\churn_contract.yaml
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-Write-Host "6. Contrôle PII gate..." -ForegroundColor Cyan
-python -m src.qp.pii_check
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-Write-Host "7. Entraînement reproductible du modèle..." -ForegroundColor Cyan
-python -m src.custodian.train
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-Write-Host "8. Audit Fairness & Drift..." -ForegroundColor Cyan
-python -m src.qp.fairness_audit
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
+# --- Gates de gouvernance : leur échec bloque l'approbation, pas l'exécution ---
+Write-Host "`n== 10. Gates de gouvernance : équité (D5) et drift (D6)" -ForegroundColor Cyan
 python -m src.qp.fairness_check
-$fairnessExit = $LASTEXITCODE
-
 python -m src.qp.drift_check
-$driftExit = $LASTEXITCODE
 
-if ($fairnessExit -ne 0) {
-    Write-Host "ALERTE D5 : Écart d'équité détecté (voir reports/fairness_report.json)." -ForegroundColor Yellow
-    exit $fairnessExit
-}
-if ($driftExit -ne 0) {
-    Write-Host "ALERTE DRIFT : Dérive détectée (voir reports/drift_report.json)." -ForegroundColor Yellow
-    exit $driftExit
-}
+Write-Host "`n== 11. Verdict" -ForegroundColor Cyan
+if ($Strict) { python -m src.qp.verdict --strict } else { python -m src.qp.verdict }
+$verdictExit = $LASTEXITCODE
 
-Write-Host "Pipeline complet terminé avec succès !" -ForegroundColor Green
+Write-Host ""
+if ($verdictExit -ne 0) {
+    Write-Host "Contrôles techniques OK, mais verdict NO-GO en mode -Strict." -ForegroundColor Red
+    exit $verdictExit
+}
+Write-Host "Pipeline terminé : tous les contrôles techniques passent. Verdict de gouvernance : voir reports/governance_verdict.json" -ForegroundColor Green

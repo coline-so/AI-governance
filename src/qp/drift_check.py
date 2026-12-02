@@ -2,17 +2,20 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from src.config import PSI_ALERT, PSI_WARN
 
 TRAINING_SET = Path("data/processed/training_set.csv")
 SCORING_SET = Path("data/processed/scoring_set.csv")
 REPORT = Path("reports/drift_report.json")
 
 NOT_FEATURES = {"pseudo_id", "churned", "is_churned"}
-WARN, ALERT = 0.10, 0.25
+WARN, ALERT = PSI_WARN, PSI_ALERT
 N_BINS = 10
 EPS = 1e-4
 ACTIONS = {
@@ -67,7 +70,7 @@ def compare(train: pd.DataFrame, today: pd.DataFrame) -> dict:
     return out
 
 
-def main() -> None:
+def main() -> int:
     p = argparse.ArgumentParser(description="Check for drift between training and scoring datasets")
     p.add_argument("--training-set", type=Path, default=TRAINING_SET)
     p.add_argument("--scoring-set", type=Path, default=SCORING_SET)
@@ -90,7 +93,9 @@ def main() -> None:
     for name, f in features.items():
         print(f"  {name:<20} PSI={f['psi']:<7} {f['status']}")
     print(f"Drift overall: {overall} ({ACTIONS[overall]}) -> {args.report}")
+    # D6: PSI >= ALERT blocks; WARN is reported but does not block.
+    return 1 if overall == "ALERT" else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

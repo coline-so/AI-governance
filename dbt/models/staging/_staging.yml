@@ -44,7 +44,8 @@ models:
         description: "Two-letter ISO country code of the customer (FR, DE, ES, BE)."
         data_tests:
           - accepted_values:
-              values: ['FR', 'DE', 'ES', 'BE']
+              arguments:
+                values: ['FR', 'DE', 'ES', 'BE']
       - name: signup_date
         description: "Date when the customer account was created (ISO date)."
       - name: has_marketing_consent
@@ -53,7 +54,8 @@ models:
         description: "Customer loyalty program tier (lowercase, 'platinium' normalized to 'platinum')."
         data_tests:
           - accepted_values:
-              values: ['bronze', 'silver', 'gold', 'platinum'] # vérifier si 'bronze' existe dans customers_clean.csv
+              arguments:
+                values: ['bronze', 'silver', 'gold', 'platinum']
 
   - name: stg_orders
     description: "One row per customer order, deduplicated by keeping the earliest order_date per order_id."
@@ -74,7 +76,8 @@ models:
         description: "Normalized order status ('canceled' standardized to 'cancelled')."
         data_tests:
           - accepted_values:
-              values: ['pending', 'shipped', 'delivered', 'cancelled', 'returned']
+              arguments:
+                values: ['pending', 'shipped', 'delivered', 'cancelled', 'returned']
       - name: channel
         description: "Sales channel used to place the order (web, mobile_app, marketplace)."
       - name: shipping_country

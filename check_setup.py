@@ -17,8 +17,8 @@ print(f"System: {platform.system()} {platform.release()} | Python {platform.pyth
 
 # 1. Python version
 v = sys.version_info
-check("Python 3.11 or 3.12", (v.major, v.minor) in [(3, 11), (3, 12)],
-      "Install Python 3.12 from python.org and recreate your virtual environment.")
+check("Python 3.12", (v.major, v.minor) == (3, 12),
+      "requirements.txt needs Python 3.12 (e.g. networkx 3.7). Install it and recreate .venv.")
 
 # 2. Disk space (information)
 free = shutil.disk_usage(".").free / 1024**3
@@ -55,12 +55,21 @@ ok, _ = cmd_ok(["dbt", "--version"])
 check("dbt CLI (dbt --version)", ok, "Activate your venv, then pip install -r requirements.txt")
 
 ok, _ = cmd_ok(["datacontract", "--version"])
-check("datacontract CLI (optional)", ok, "pip install datacontract-cli (needed for step 8)", optional=True)
+check("datacontract CLI", ok, "pip install -r requirements.txt (installs datacontract-cli[duckdb])")
 
 ok, _ = cmd_ok(["git", "--version"])
 check("Git", ok, "Install Git from git-scm.com")
 
-# 5. Project files & folders
+# 5. Pseudonymisation key (decisions.md D8) - checked, never printed
+try:
+    from dotenv import dotenv_values
+    has_key = bool(os.environ.get("SHOPFAST_PSEUDO_KEY") or dotenv_values(".env").get("SHOPFAST_PSEUDO_KEY"))
+except Exception:
+    has_key = False
+check("SHOPFAST_PSEUDO_KEY set (.env)", has_key,
+      "Copy .env.example to .env and paste the team key (shared outside Git, D8).")
+
+# 6. Project files & folders
 for path, label in [
     ("data/raw", "Folder data/raw"),
     ("data/processed", "Folder data/processed"),
