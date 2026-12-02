@@ -1,0 +1,127 @@
+{
+  "metrics": {
+    "demographic_parity_gap": 0.1,
+    "equalized_odds_gap": 0.15
+  },
+  "n_predictions": 938,
+  "n_evaluated": 931,
+  "n_excluded_k_anonymity": 7,
+  "attributes": {
+    "age_band": {
+      "groups": {
+        "18-29": {
+          "n": 186,
+          "positives": 24,
+          "base_rate": 0.129,
+          "selection_rate": 0.441,
+          "tpr": 0.458,
+          "fpr": 0.438,
+          "status": "evaluated"
+        },
+        "30-44": {
+          "n": 221,
+          "positives": 28,
+          "base_rate": 0.127,
+          "selection_rate": 0.466,
+          "tpr": 0.321,
+          "fpr": 0.487,
+          "status": "evaluated"
+        },
+        "45-59": {
+          "n": 225,
+          "positives": 26,
+          "base_rate": 0.116,
+          "selection_rate": 0.498,
+          "tpr": 0.5,
+          "fpr": 0.497,
+          "status": "evaluated"
+        },
+        "60+": {
+          "n": 263,
+          "positives": 31,
+          "base_rate": 0.118,
+          "selection_rate": 0.418,
+          "tpr": 0.355,
+          "fpr": 0.427,
+          "status": "evaluated"
+        },
+        "all": {
+          "n": 36,
+          "positives": 5,
+          "base_rate": 0.139,
+          "selection_rate": 0.556,
+          "tpr": 0.4,
+          "fpr": 0.581,
+          "status": "insufficient"
+        }
+      },
+      "parity": {
+        "gap": 0.08,
+        "threshold": 0.1,
+        "status": "PASS"
+      },
+      "equalized_odds": {
+        "gap": 0.179,
+        "tpr_gap": 0.179,
+        "fpr_gap": 0.071,
+        "threshold": 0.15,
+        "status": "FAIL"
+      },
+      "status": "FAIL"
+    },
+    "country": {
+      "groups": {
+        "FR": {
+          "n": 529,
+          "positives": 65,
+          "base_rate": 0.123,
+          "selection_rate": 0.478,
+          "tpr": 0.462,
+          "fpr": 0.481,
+          "status": "evaluated"
+        },
+        "all": {
+          "n": 11,
+          "positives": 2,
+          "base_rate": 0.182,
+          "selection_rate": 0.273,
+          "tpr": 0.5,
+          "fpr": 0.222,
+          "status": "insufficient"
+        },
+        "non-FR": {
+          "n": 366,
+          "positives": 44,
+          "base_rate": 0.12,
+          "selection_rate": 0.421,
+          "tpr": 0.318,
+          "fpr": 0.435,
+          "status": "evaluated"
+        },
+        "unknown": {
+          "n": 25,
+          "positives": 3,
+          "base_rate": 0.12,
+          "selection_rate": 0.68,
+          "tpr": 0.333,
+          "fpr": 0.727,
+          "status": "insufficient"
+        }
+      },
+      "parity": {
+        "gap": 0.057,
+        "threshold": 0.1,
+        "status": "PASS"
+      },
+      "equalized_odds": {
+        "gap": 0.143,
+        "tpr_gap": 0.143,
+        "fpr_gap": 0.046,
+        "threshold": 0.15,
+        "status": "PASS"
+      },
+      "status": "PASS"
+    }
+  },
+  "overall": "FAIL"
+}

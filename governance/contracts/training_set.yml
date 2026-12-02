@@ -19,7 +19,7 @@ kind: DataContract
 id: shopfast.ml.training_set
 info:
   title: "ShopFast churn model — training set"
-  version: "1.0.0"
+  version: "1.1.0"
   owner: "Coline (Owner & Lead)"
   steward: "Wassim (Steward)"
   custodian: "Thierry (Custodian)"
@@ -61,55 +61,41 @@ schema:
         description: "dim_customers.has_marketing_consent, cast to 0/1. Customers who objected (D2, GDPR art. 21) are excluded from the whole table, not just flagged here."
         constraints: [not_null]
 
-      - name: tenure_days
-        type: integer
-        classification: behaviour
-        description: "Cutoff date minus dim_customers.signup_date, in days (was named days_since_signup_at_cutoff in the draft)."
-        constraints: [not_null, "between 0 and 36500"]
-
-      - name: orders_count_before_ref
-        type: integer
-        classification: behaviour
-        description: "Count of non-cancelled, non-returned orders with order_date strictly before the cutoff (was lifetime_orders_before_cutoff in the draft)."
-        constraints: [not_null, "between 0 and 10000"]
-
       - name: orders_last_12m
         type: integer
         classification: behaviour
-        description: "Count of those same orders placed in the 365 days immediately before the cutoff. New column, not in the original draft."
-        constraints: [not_null, "between 0 and 10000"]
+        description: "Count of non-cancelled orders in the 365 days before the cutoff. Always >= 1: it defines the active-customer scope (decisions.md D1)."
+        constraints: [not_null, "between 1 and 10000"]
 
-      - name: total_net_revenue_eur
+      - name: net_revenue_last_12m_eur
         type: float
         classification: behaviour
-        description: "Sum of net_revenue_eur (fct_orders) for orders strictly before the cutoff; can be negative if refunds exceed gross orders (was lifetime_net_revenue_eur_before_cutoff in the draft)."
+        description: "Sum of net_revenue_eur (fct_orders) over the same 365 days; can be negative if refunds exceed gross orders. Replaces the cumulative total_net_revenue_eur (v1.0), which drifted by construction (D6)."
         constraints: [not_null, "between -500 and 1000000"]
 
-      - name: avg_basket_eur
+      - name: avg_basket_last_12m_eur
         type: float
         classification: behaviour
-        description: "Average net_revenue_eur per order before the cutoff; 0 if no prior orders. New column, not in the original draft."
+        description: "Average net_revenue_eur per order over the same 365 days. Replaces avg_basket_eur (v1.0)."
         constraints: [not_null, "between -500 and 1000000"]
 
       - name: recency_days
         type: integer
         classification: behaviour
-        description: >
-          Cutoff date minus the last non-cancelled, non-returned order date
-          before the cutoff (signup_date if none). Was days_since_last_order_at_cutoff
-          in the draft; no longer capped at 365 days by construction, since
-          "in scope" is now defined by signup_date alone, not by active_customer.
-        constraints: [not_null, "between 0 and 36500"]
+        description: "Cutoff date minus the last non-cancelled order date before the cutoff. Between 0 and 365 since every row is an active customer."
+        constraints: [not_null, "between 0 and 365"]
 
       - name: is_churned
         type: boolean
         classification: label
-        description: "1 if zero non-cancelled, non-returned orders in the 12 months (365 days) after the cutoff, else 0; null on the scoring set (decisions.md D1). Was named churned in the draft."
+        description: "1 if zero non-cancelled orders in the 12 months (365 days) after the cutoff, else 0; null on the scoring set (decisions.md D1). Returned orders count as orders, as in the glossary. Was named churned in the draft."
         constraints: [not_null, "nullable only on the scoring set, never on the training set"]
 
-# Removed from the original draft: primary_channel was proposed but never
-# built by the Custodian (not in dbt/models/marts/ml_churn_training.sql).
-# Not a breaking change against anything that was ever shipped.
+# v1.1.0 (2026-12-02): active customers only (D1); tenure_days,
+# orders_count_before_ref, total_net_revenue_eur and avg_basket_eur removed or
+# replaced by rolling 12-month features (D6). Breaking change: approval resumes
+# at step 1 (approval_workflow.md section 5, "Variable added or removed").
+# Removed from the original draft: primary_channel was never built.
 
 # Columns that must NEVER appear in this table, at any stage of the pipeline,
 # under any name (see docs/datasheet.md, "Données personnelles" and
@@ -127,11 +113,11 @@ forbidden_columns:
 
 quality:
   - description: "No direct identifier present (name, email, phone, address, birth date, raw customer_id)."
-    enforced_by: tests/test_privacy.py
+    enforced_by: src/qp/pii_check.py (on the real files) and tests/test_privacy.py (the gate itself)
   - description: "Dataset is reproducible: rebuilding from the same commit gives the same SHA-256 fingerprint."
-    enforced_by: tests/test_reproducibility.py
-  - description: "Average basket / net revenue stays in a plausible EUR range (blocks the cents incident)."
-    enforced_by: src/qp/gx_suite.py
+    enforced_by: src/custodian/verify_rebuild.py
+  - description: "Unique, non-empty pseudo_id; label in {0, 1}; average basket / net revenue in a plausible EUR range (blocks the cents incident)."
+    enforced_by: governance/churn_contract.yaml (datacontract test)
 
 change_policy: >
   A rename, removal or unit/type change on any column above is a breaking

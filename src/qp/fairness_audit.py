@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.config import K_ANONYMITY
 from src.qp.pseudonymise import get_key, pseudonymise
 
 CUSTOMERS = Path("data/raw/customers.csv")
@@ -24,7 +25,7 @@ COUNTRY_MAP = {
     "es": "ES", "esp": "ES", "spain": "ES", "espagne": "ES",
 }
 
-K = 5
+K = K_ANONYMITY
 QUASI_IDENTIFIERS = ["age_band", "country", "loyalty_tier"]
 GENERALISED = "all"
 

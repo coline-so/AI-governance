@@ -1,0 +1,14 @@
+task,owner,steward,custodian,quality_privacy,dpo
+"Define scope, purpose and thresholds",A,C,I,C,C
+Classify the columns,I,A/R,C,C,I
+Build the dataset and the model,I,I,A/R,C,-
+Run the automatic checks,I,I,C,A/R,-
+Pseudonymise and check identifiers,I,C,C,A/R,C
+Write datasheet and model card,C,A/R,C,C,I
+GDPR compliance opinion and DPIA,I,C,I,C,A/R
+Final approval decision,A/R,C,I,C,C
+Change a rule or a threshold,A,R,C,C,C
+Change the data contract,A,R,C,I,I
+Grant data-science access,A,C,R,I,C
+Retrain after a drift alert,A,I,R,R,-
+Erase a customer (right to erasure),I,C,R,C,A

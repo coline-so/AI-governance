@@ -1,0 +1,14 @@
+{
+  "verdict": "NO-GO",
+  "meaning": "approval blocked: Quality & Privacy cannot sign (approval_workflow.md section 2)",
+  "blockers": [
+    "D5 fairness: equalized odds gap on age_band = 0.179 > 0.15"
+  ],
+  "warnings": [
+    "D5 fairness: groups not evaluated on age_band (too small or excluded): ['all']",
+    "D5 fairness: groups not evaluated on country (too small or excluded): ['all', 'unknown']",
+    "Model quality: out-of-fold ROC-AUC = 0.4284, no better than chance (no documented threshold: Owner go/no-go decision)"
+  ],
+  "training_set_sha256": "db50ba628d5ac74fb0bc1b4782fb084564c9a587418ddc06048794be4631f793",
+  "git_commit": "1568808db1ea14b65df161d558777ea9ac0ee0ea"
+}

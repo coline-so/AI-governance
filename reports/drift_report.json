@@ -1,0 +1,57 @@
+{
+  "metric": "PSI",
+  "thresholds": {
+    "warn": 0.1,
+    "alert": 0.25
+  },
+  "n_train": 938,
+  "n_today": 997,
+  "features": {
+    "loyalty_tier": {
+      "type": "categorical",
+      "psi": 0.0009,
+      "status": "OK",
+      "action": "none"
+    },
+    "has_marketing_consent": {
+      "type": "categorical",
+      "psi": 0.0002,
+      "status": "OK",
+      "action": "none"
+    },
+    "orders_last_12m": {
+      "type": "numeric",
+      "psi": 0.0588,
+      "status": "OK",
+      "action": "none",
+      "mean_train": 2.1,
+      "mean_today": 2.4
+    },
+    "net_revenue_last_12m_eur": {
+      "type": "numeric",
+      "psi": 0.0333,
+      "status": "OK",
+      "action": "none",
+      "mean_train": 391.67,
+      "mean_today": 447.11
+    },
+    "avg_basket_last_12m_eur": {
+      "type": "numeric",
+      "psi": 0.0173,
+      "status": "OK",
+      "action": "none",
+      "mean_train": 187.49,
+      "mean_today": 188.42
+    },
+    "recency_days": {
+      "type": "numeric",
+      "psi": 0.0261,
+      "status": "OK",
+      "action": "none",
+      "mean_train": 114.01,
+      "mean_today": 122.61
+    }
+  },
+  "overall": "OK",
+  "action": "none"
+}

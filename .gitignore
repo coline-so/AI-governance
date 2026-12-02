@@ -1,5 +1,6 @@
 .venv/
 __pycache__/
+.pytest_cache/
 .env
 *.duckdb
 data/processed/
@@ -7,8 +8,6 @@ data/restricted/
 dbt/target/
 dbt/logs/
 dbt/.user.yml
-dbt/target/
-dbt/logs/
-dbt/.user.yml
-data/processed/*.csv
-data/processed/*.csv
+dbt/data_dictionary_from_dbt.csv
+# row-level, pseudonymised: never committed (contract limitations)
+reports/predictions.csv

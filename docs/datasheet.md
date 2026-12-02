@@ -1,8 +1,8 @@
 # Datasheet — ShopFast churn training set
 
-Following the *Datasheets for Datasets* format (Gebru et al.). Author: Wassim (Steward) · Date: 2026-12-01 · Status: text approved, figures pending the first real build by the Custodian (marked **TBD** below).
+Following the *Datasheets for Datasets* format (Gebru et al.). Author: Wassim (Steward) · Date: 2026-12-02 · Status: complete — figures from the current build (dataset fingerprint `db50ba62...`, `data/manifests/training_set.json`).
 
-Schema reference: `governance/contracts/training_set.yml` (draft, pending Custodian sign-off). Terms in `code` are defined in `dbt/models/glossary.md`.
+Schema reference: `governance/contracts/training_set.yml`, aligned with the executable ODCS contract `governance/churn_contract.yaml` (checked on every run by `datacontract test`). Terms in `code` are defined in `dbt/models/glossary.md`.
 
 ## Motivation
 
@@ -10,13 +10,13 @@ This dataset exists to **predict customer churn** so ShopFast's Marketing team c
 
 ## Composition
 
-One row = one customer account that is an `active_customer` (see glossary) as of the frozen reference date **2025-11-12**. Each row holds:
+One row = one customer account that is an `active_customer` (see glossary) as of the frozen reference date **2025-11-12**: at least one non-cancelled order in the 365 days before that date (`decisions.md` D1). Each row holds:
 
-- 8 behaviour features computed strictly **before** the cutoff date: `tenure_days`, `orders_count_before_ref`, `orders_last_12m`, `total_net_revenue_eur`, `avg_basket_eur`, `recency_days`, `loyalty_tier`, `has_marketing_consent` — see `training_set.yml` for the exact list and types (`primary_channel`, proposed in an earlier draft, was never built);
+- 6 behaviour features computed strictly **before** the cutoff date: `loyalty_tier`, `has_marketing_consent`, `orders_last_12m`, `net_revenue_last_12m_eur`, `avg_basket_last_12m_eur`, `recency_days` — see `training_set.yml` for the exact list and types. Order-based features use a **rolling 12-month window**, so the training set (2025) and the scoring set (2026) describe the same length of history; the earlier cumulative features (`tenure_days`, `orders_count_before_ref`, `total_net_revenue_eur`) grew mechanically between the two dates and put the drift check in ALERT by construction (D6);
 - 1 pseudonymised join key (`pseudo_id`);
 - 1 label, `is_churned` (`0`/`1`), computed **after** the cutoff, following the model's 12-month (365-day) window (`decisions.md` D1) — now the **same** definition as the glossary's `churned_customer` (no more distinct generic vs. model-specific window: one term, one definition across the project).
 
-Row count: **1,132** customer accounts (first real build, Custodian, commit `750a2da`, `reports/metrics.json`). Close to the ~1,018–1,100 estimates in `decisions.md` D1 — the small difference comes from the final eligibility rule (`signup_date < cutoff`), not from a change of window.
+Row count: **938** active customer accounts, of which **115 (12.3%)** are churned (`reports/metrics.json`). The scoring set (`ref_date = 2026-11-12`) holds 997 active accounts. The first build (1,132 rows) took every account signed up before the cutoff, including customers with no order at all, which contradicted D1; it was corrected by the Custodian.
 
 ## Collection process
 
@@ -32,7 +32,7 @@ The dbt staging layer (`stg_customers`, `stg_orders`) and the training-set build
 - **14 orders referencing an unknown customer**, dropped;
 - **11 orders with no date**, dropped (can't be placed before or after any cutoff);
 - **5 orders dated in 2027** (after the data's actual end date, a data-entry error), dropped;
-- **cancelled orders** (`status = 'cancelled'`), excluded from every revenue and "last order" computation, so a cancelled order never makes a customer look more active than they are.
+- **cancelled orders** (`status = 'cancelled'`), excluded from every revenue and "last order" computation, so a cancelled order never makes a customer look more active than they are. **Returned** orders are kept, as in the glossary and D1 (their refund is already netted out in `net_revenue_eur`).
 
 ## Personal data
 
@@ -51,11 +51,13 @@ The dbt staging layer (`stg_customers`, `stg_orders`) and the training-set build
 
 - **~10 months of history** are available before the reference date for any single customer at most — a customer who signed up recently has a short behaviour window, which makes their features less reliable.
 - **The unit is the account, not the person.** One individual can hold several ShopFast accounts (example: a customer named Camille has 2 accounts) — the model predicts per account, and a person active on one account but silent on another can still look "churned" on paper.
-- **Imbalanced classes**: roughly **12.5% of rows are `churned = 1`**. Evaluation must not rely on raw accuracy alone (see `docs/model_card.md`, Metrics).
+- **Imbalanced classes**: **12.3% of rows are `is_churned = 1`** (115 of 938). Evaluation must not rely on raw accuracy alone (see `docs/model_card.md`, Metrics).
+- **No predictive signal**: the churn rate is flat (11–14%) across every feature, so no model trained on this table beats chance (`docs/model_card.md`, Metrics).
+- **Objection to marketing (D2) is not in the data**: there is no objection flag in `customers.csv`, so objectors cannot be removed from this table yet. Customers without marketing consent (305 of 938) are kept, with `has_marketing_consent` as a feature. Open point for the DPO and the Owner.
 
 ## Reproducibility
 
-Every build of this file is fingerprinted (SHA-256) and logged in a manifest (dataset hash, row count, build commit, build date — owned by the Custodian, Thierry). To rebuild the exact same file: check out the commit recorded in the manifest, then run the Custodian's build command (`dbt build` + the training-set export script). A different fingerprint after rebuilding the same commit means the pipeline is not reproducible and blocks approval (`approval_workflow.md` §2, "Non-reproducible dataset").
+Every build of this file is fingerprinted (SHA-256) in `data/manifests/training_set.json`, together with the hashes of the raw files, the dbt code and the export code (owned by the Custodian, Thierry). To rebuild and check it: set `SHOPFAST_PSEUDO_KEY` in `.env` (the pseudonyms, and therefore the hash, depend on it), then run `.un_all.ps1`; its step 3 (`src/custodian/verify_rebuild.py`) rebuilds the file and compares the hash bit for bit. A different fingerprint after rebuilding the same commit means the pipeline is not reproducible and blocks approval (`approval_workflow.md` §2, "Non-reproducible dataset").
 
 ## Maintenance
 
