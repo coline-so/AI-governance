@@ -1,0 +1,12 @@
+{
+  "k": 5,
+  "rows_before": 938,
+  "rows_below_k_before": 43,
+  "unique_rows_before": 6,
+  "step1_age_band_generalised": 43,
+  "step2_country_generalised": 18,
+  "rows_removed": 7,
+  "rows_after": 931,
+  "share_removed": 0.0075,
+  "k_min_after": 5
+}
